@@ -9,7 +9,8 @@ import {
   type RenderOptions,
 } from '../model/types';
 
-export const STORAGE_KEY = 'kufic-chakobsa.library.v1';
+export const STORAGE_KEY = 'kufic-chakobsa.library.v2';
+const LEGACY_STORAGE_KEY = 'kufic-chakobsa.library.v1';
 export const MAX_HISTORY = 50;
 
 export type ActiveView = 'editor' | 'specimen' | 'composer';
@@ -444,6 +445,7 @@ export class Store {
     const storage = getSafeLocalStorage();
     if (storage) {
       try {
+        storage.removeItem(LEGACY_STORAGE_KEY);
         const raw = storage.getItem(STORAGE_KEY);
         if (raw !== null) {
           const parsed: unknown = JSON.parse(raw);

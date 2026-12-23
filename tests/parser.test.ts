@@ -12,7 +12,7 @@ describe('phrase parser & serializer', () => {
     const canonicalPhrases = [
       'E l:i s+n:i dh#',
       'b!+s b!+sh',
-      'j:a h:a kh:a',
+      'ch:a h:a j:a',
       't^2:a n:ii EE',
       'l@extended:ii#',
     ];

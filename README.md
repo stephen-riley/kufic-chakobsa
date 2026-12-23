@@ -5,10 +5,10 @@ A zero-runtime-dependency, strictly Left-to-Right (LTR) technical drafting envir
 ## Architecture & Stack
 
 - **Runtime:** Vite + TypeScript (strict `ES2022`) + vanilla DOM / SVG / Canvas (`0` runtime dependencies).
-- **Persistence:** `localStorage` autosave (`kufic-chakobsa.library.v1`), 50-step Undo/Redo (`Cmd/Ctrl+Z`, `Cmd/Ctrl+Shift+Z` / `Ctrl+Y`), and validated JSON Import/Export.
+- **Persistence:** `localStorage` autosave (`kufic-chakobsa.library.v2`), 50-step Undo/Redo (`Cmd/Ctrl+Z`, `Cmd/Ctrl+Shift+Z` / `Ctrl+Y`), and validated JSON Import/Export.
 - **Core Modules:**
   - `src/model/` — TypeScript contracts (`types.ts`) and pure shared-*rasm* / variant operations (`skeletonSets.ts`).
-  - `src/data/seedLibrary.ts` — Seeded `7×7` Chakobsa library (`J/H/Kh`, `S/Sh`, `D/Dh`, `E`, `EE`, `L`, `N`, `B`, `T`, vowels, `#`, `^1..^3`, and phrase presets).
+  - `src/data/seedLibrary.ts` — Seeded `7×7` Chakobsa library covering all 22 base Chakobsa characters (`' / E`, `b`, `ch`, `d`, `dh`, `f`, `g`, `h`, `j`, `k`, `l`, `m`, `n`, `q`, `r`, `s`, `sh`, `t`, `th`, `v`, `y`, `z`, plus wide `EE`), shared skeleton sets (`Ch/H/J`, `B/F`, `D/Dh`, `G/K`, `R/Z`, `S/Sh`, `T/Th`), all 14 vowels, `#`, `^1..^3`, and phrase presets.
   - `src/engine/` — Notation parser/serializer (`parser.ts`) and tile/cluster/frame composition engine (`composer.ts`).
   - `src/render/` — Pure SVG layer renderer (`svgRenderer.ts`) and SVG / `1×..4×` PNG exporters (`exporters.ts`).
   - `src/state/store.ts` — Reactive store, history stack, and strict structural JSON validator.
@@ -34,7 +34,7 @@ Cells support five Square Kufic geometric primitives (`CellShape`):
 
 ## Shared *Rasm* Sets (`Combine` / `Un-combine`)
 
-Letters that share a consonantal skeleton (*rasm*)—such as `j / h / kh`, `s / sh`, and `d / dh`—reference the same `SkeletonSet` while keeping independent `dots` and `dotOffsetsByVariant`:
+Letters that share a consonantal skeleton (*rasm*)—such as `ch / h / j`, `b / f`, `d / dh`, `g / k`, `r / z`, `s / sh`, and `t / th`—reference the same `SkeletonSet` while keeping independent `dots` and `dotOffsetsByVariant`:
 
 - **`+ Combine`:** Select 2+ letters and choose which letter's skeleton becomes `baseSkeletonId`. Distinct dot maps are preserved and unreferenced *rasm* sets are automatically pruned.
 - **`Un-combine (Fork)`:** Deep-clones the shared `SkeletonSet` (all variants, widths, `railCells`, `highlightCells`, and red flags) into an independent skeleton for that letter. Disabled when a letter is already the sole user of its skeleton.
@@ -66,11 +66,11 @@ Phrases are written strictly **Left-to-Right (LTR)** as space-separated clusters
 | `+` | `0`-gap conjunct join inside a cluster | `s+n:i`, `b!+s` |
 | `!` | Suppress letter diacritic dots | `b!+s b!+sh` |
 | `@variantId` | Select skeleton variant | `l@tall-arch`, `j@extended` |
-| `:vowel` | Apply modifier (`a`, `i`, `u`, `e`, `aa`, `ii`) | `n:ii`, `l:i` |
+| `:vowel` | Apply modifier (`a`, `aa`, `ai`, `e`, `au`, `o`, `i`, `ii`, `ia`, `iu`, `u`, `uu`, `ua`, `ui`) | `n:ii`, `l:i` |
 | `#` or `:#` | Apply word-final mark (`#`) | `dh#` |
 | `^1` / `^2` / `^3` | Apply geminate ticks in `col 0` | `t^2:a` |
 
-- **Orthographic Base (`C-a`) vs Bare Consonants:** Consonant letters display their `C-a` base form (`Ja`, `Ha`, `Kha`, `La`, etc.) in the Grid Editor `C-a` preview and Specimen Sheet (`C-a Base` toggle). Phrase composition always uses `showCaBase: false` so bare consonants in phrases like `b!+s` or `dh#` remain unmarked unless `:a` is explicitly written.
+- **Orthographic Base (`C-a`) vs Bare Consonants:** Consonant letters display their `C-a` base form (`Cha`, `Ha`, `Ja`, `La`, etc.) in the Grid Editor `C-a` preview and Specimen Sheet (`C-a Base` toggle). Phrase composition always uses `showCaBase: false` so bare consonants in phrases like `b!+s` or `dh#` remain unmarked unless `:a` is explicitly written.
 - **Wide Modifiers (`widthDelta`):** Long vowels (`aa`, `ii`) expand tile width by `widthDelta: 3` (`7 -> 10` columns) cleanly to the right.
 
 ---
