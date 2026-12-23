@@ -258,7 +258,7 @@ describe('SVG renderer', () => {
 
     const allSvg = renderSpecimenSvg(lib, { ...defaultOpts, showCaBase: true }, 'all');
     expect([...allSvg.matchAll(/data-specimen-item="/g)]).toHaveLength(lib.letters.length);
-    expect(allSvg).toContain('Ja');
+    expect(allSvg).toContain('>J<');
 
     const flaggedSvg = renderSpecimenSvg(lib, defaultOpts, 'flagged');
     // rasm-ch-h-j (extended) shared by ch,h,j (3) + rasm-l (tall-arch) (1) = 4 items

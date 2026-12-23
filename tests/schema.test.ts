@@ -23,24 +23,32 @@ describe('glyph-library.schema.json validation', () => {
       'E', 'b', 'ch', 'd', 'dh', 'f', 'g', 'h', 'j', 'k', 'l',
       'm', 'n', 'q', 'r', 's', 'sh', 't', 'th', 'v', 'y', 'z',
     ];
-    const ids = new Set(seedLibrary.letters.map((l) => l.id));
+    expect(seedLibrary.letters.slice(0, expectedIds.length).map((l) => l.id)).toEqual(
+      expectedIds,
+    );
     for (const id of expectedIds) {
-      expect(ids.has(id), `Missing Chakobsa letter "${id}"`).toBe(true);
       const url = getReferenceGlyphUrl(id);
       expect(url, `Missing reference glyph URL for "${id}"`).not.toBeNull();
     }
   });
 
-  it('includes all 14 Chakobsa vowel forms plus word-final # and resolves their reference glyphs', () => {
-    const expectedModKeys = [
-      'a', 'aa', 'ai', 'e', 'au', 'o', 'i', 'ii', 'ia', 'iu', 'u', 'uu', 'ua', 'ui', '#',
+  it('includes all 14 Chakobsa vowel forms in document order, #, and single ^3 geminate', () => {
+    const expectedVowels = [
+      'a', 'aa', 'ai', 'e', 'au', 'o', 'i', 'ii', 'ia', 'iu', 'u', 'uu', 'ua', 'ui',
     ];
-    const modKeys = new Set(seedLibrary.modifiers.map((m) => m.tokenKey));
-    for (const key of expectedModKeys) {
-      expect(modKeys.has(key), `Missing modifier "${key}"`).toBe(true);
+    const vowelKeys = seedLibrary.modifiers
+      .filter((m) => m.category === 'vowel')
+      .map((m) => m.tokenKey);
+    expect(vowelKeys).toEqual(expectedVowels);
+
+    for (const key of [...expectedVowels, '#']) {
       const url = getModifierReferenceGlyphUrl(key);
       expect(url, `Missing vowel reference glyph URL for "${key}"`).not.toBeNull();
     }
+
+    const geminates = seedLibrary.modifiers.filter((m) => m.category === 'geminate');
+    expect(geminates).toHaveLength(1);
+    expect(geminates[0]!.tokenKey).toBe('^3');
   });
 
   it('accepts valid optional grid heights (5, 9, 11) and per-variant dotOffsets/railCells', () => {

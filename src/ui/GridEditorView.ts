@@ -3,12 +3,16 @@ import { composeLetterTile } from '../engine/composer';
 import { serializeToken } from '../engine/parser';
 import {
   addVariant,
+  canShiftModifierHorizontal,
+  canShiftSymbolHorizontal,
   combineLetters,
   deleteVariant,
   duplicateVariant,
   getLettersForSkeleton,
   renameVariant,
   reorderVariants,
+  shiftModifierHorizontal,
+  shiftSymbolHorizontal,
   toggleVariantFlag,
   uncombineLetter,
 } from '../model/skeletonSets';
@@ -41,7 +45,7 @@ interface ZoneGuideState {
 interface TesterState {
   vowel: string;
   finalMark: boolean;
-  geminate: '' | '1' | '2' | '3';
+  geminate: boolean;
   dropDot: boolean;
 }
 
@@ -133,6 +137,10 @@ export class GridEditorView {
   private activeBrush: CellShape = 'full';
   private eraseToolActive = false;
   private selectedModifierId = 'a';
+  private scrollTopByTab: Record<SidebarTab, number> = {
+    letters: 0,
+    modifiers: 0,
+  };
   private zones: ZoneGuideState = {
     tickLane: true,
     railLane: true,
@@ -142,7 +150,7 @@ export class GridEditorView {
   private tester: TesterState = {
     vowel: 'a',
     finalMark: false,
-    geminate: '',
+    geminate: false,
     dropDot: false,
   };
 
@@ -228,6 +236,15 @@ export class GridEditorView {
   }
 
   render(): void {
+    const prevLetterList = this.layoutEl.querySelector<HTMLElement>('.letter-list');
+    if (prevLetterList) {
+      this.scrollTopByTab.letters = prevLetterList.scrollTop;
+    }
+    const prevModList = this.layoutEl.querySelector<HTMLElement>('.modifier-list');
+    if (prevModList) {
+      this.scrollTopByTab.modifiers = prevModList.scrollTop;
+    }
+
     const { lib, letter, skeleton, variant, modifier } = this.getActiveSelection();
 
     const leftPanel = this.buildLeftPanel(lib, letter, modifier);
@@ -235,6 +252,13 @@ export class GridEditorView {
     const rightPanel = this.buildRightPanel(lib, letter, skeleton, variant);
 
     this.layoutEl.replaceChildren(leftPanel, centerPanel, rightPanel);
+
+    const nextList = leftPanel.querySelector<HTMLElement>(
+      this.sidebarTab === 'letters' ? '.letter-list' : '.modifier-list',
+    );
+    if (nextList) {
+      nextList.scrollTop = this.scrollTopByTab[this.sidebarTab];
+    }
   }
 
   private buildLeftPanel(
@@ -344,6 +368,13 @@ export class GridEditorView {
       const list = document.createElement('div');
       list.className = 'letter-list';
       list.setAttribute('aria-label', 'Alphabet letters');
+      list.addEventListener(
+        'scroll',
+        () => {
+          this.scrollTopByTab.letters = list.scrollTop;
+        },
+        { passive: true },
+      );
 
       for (const letter of lib.letters) {
         const skel = lib.skeletons.find((s) => s.id === letter.skeletonId);
@@ -436,7 +467,7 @@ export class GridEditorView {
           badges.appendChild(flagBadge);
         }
 
-        btn.append(thumbWrap, refWrap, meta, badges);
+        btn.append(refWrap, thumbWrap, meta, badges);
         btn.addEventListener('click', () => {
           this.store.selectLetter(letter.id);
         });
@@ -454,6 +485,13 @@ export class GridEditorView {
       const list = document.createElement('div');
       list.className = 'modifier-list';
       list.setAttribute('aria-label', 'Modifiers');
+      list.addEventListener(
+        'scroll',
+        () => {
+          this.scrollTopByTab.modifiers = list.scrollTop;
+        },
+        { passive: true },
+      );
 
       for (const mod of lib.modifiers) {
         const isSelected = activeModifier?.id === mod.id;
@@ -500,7 +538,7 @@ export class GridEditorView {
         catBadge.textContent = mod.tokenKey;
         badges.appendChild(catBadge);
 
-        btn.append(thumb, refWrap, meta, badges);
+        btn.append(refWrap, thumb, meta, badges);
         btn.addEventListener('click', () => {
           this.selectedModifierId = mod.id;
           this.render();
@@ -770,6 +808,61 @@ export class GridEditorView {
       });
       wdField.append(wdLabel, wdInput);
       dimGroup.appendChild(wdField);
+    }
+
+    // Horizontal shift controls for entire symbol / modifier
+    const shiftLeftBtn = document.createElement('button');
+    shiftLeftBtn.type = 'button';
+    shiftLeftBtn.className = 'btn btn-sm';
+    shiftLeftBtn.textContent = '← Shift';
+    shiftLeftBtn.title = 'Shift all cells in this symbol 1 column left';
+
+    const shiftRightBtn = document.createElement('button');
+    shiftRightBtn.type = 'button';
+    shiftRightBtn.className = 'btn btn-sm';
+    shiftRightBtn.textContent = 'Shift →';
+    shiftRightBtn.title = 'Shift all cells in this symbol 1 column right';
+
+    if (this.sidebarTab === 'modifiers' && modifier) {
+      shiftLeftBtn.disabled = !canShiftModifierHorizontal(lib, modifier.id, -1);
+      shiftRightBtn.disabled = !canShiftModifierHorizontal(lib, modifier.id, 1);
+      shiftLeftBtn.addEventListener('click', () => {
+        try {
+          this.store.commitLibrary(shiftModifierHorizontal(lib, modifier.id, -1));
+          this.announce(`Shifted "${modifier.label}" left 1 column`);
+        } catch (err) {
+          this.announce(err instanceof Error ? err.message : String(err));
+        }
+      });
+      shiftRightBtn.addEventListener('click', () => {
+        try {
+          this.store.commitLibrary(shiftModifierHorizontal(lib, modifier.id, 1));
+          this.announce(`Shifted "${modifier.label}" right 1 column`);
+        } catch (err) {
+          this.announce(err instanceof Error ? err.message : String(err));
+        }
+      });
+      dimGroup.append(shiftLeftBtn, shiftRightBtn);
+    } else if (skeleton && variant) {
+      shiftLeftBtn.disabled = !canShiftSymbolHorizontal(lib, skeleton.id, variant.id, -1);
+      shiftRightBtn.disabled = !canShiftSymbolHorizontal(lib, skeleton.id, variant.id, 1);
+      shiftLeftBtn.addEventListener('click', () => {
+        try {
+          this.store.commitLibrary(shiftSymbolHorizontal(lib, skeleton.id, variant.id, -1));
+          this.announce(`Shifted "${skeleton.name}" left 1 column`);
+        } catch (err) {
+          this.announce(err instanceof Error ? err.message : String(err));
+        }
+      });
+      shiftRightBtn.addEventListener('click', () => {
+        try {
+          this.store.commitLibrary(shiftSymbolHorizontal(lib, skeleton.id, variant.id, 1));
+          this.announce(`Shifted "${skeleton.name}" right 1 column`);
+        } catch (err) {
+          this.announce(err instanceof Error ? err.message : String(err));
+        }
+      });
+      dimGroup.append(shiftLeftBtn, shiftRightBtn);
     }
 
     toolbar2.appendChild(dimGroup);
@@ -1460,7 +1553,7 @@ export class GridEditorView {
       img.src = caRefUrl;
       img.alt = `${letter.baseLabel} Chakobsa glyph`;
       refBox.appendChild(img);
-      caRow.append(caSvgBox, refBox);
+      caRow.append(refBox, caSvgBox);
     } else {
       caRow.appendChild(caSvgBox);
     }
@@ -1491,9 +1584,7 @@ export class GridEditorView {
       variantId: variant.id,
       modifiers: this.tester.vowel ? [this.tester.vowel] : [],
       finalMark: this.tester.finalMark || undefined,
-      geminate: this.tester.geminate
-        ? (Number(this.tester.geminate) as 1 | 2 | 3)
-        : undefined,
+      geminate: this.tester.geminate ? 3 : undefined,
       dropDot: this.tester.dropDot || undefined,
     };
 
@@ -1534,33 +1625,17 @@ export class GridEditorView {
     });
     vowelWrap.append(vowelLbl, vowelSelect);
 
-    // Geminate select
-    const gemWrap = document.createElement('div');
-    const gemLbl = document.createElement('label');
-    gemLbl.className = 'field-label';
-    gemLbl.htmlFor = 'tester-geminate-select';
-    gemLbl.textContent = 'Geminate ^1..^3';
-    const gemSelect = document.createElement('select');
-    gemSelect.id = 'tester-geminate-select';
-    gemSelect.className = 'select';
-    gemSelect.style.width = '100%';
-    for (const optDef of [
-      { v: '', l: 'None' },
-      { v: '1', l: '^1 (×1)' },
-      { v: '2', l: '^2 (×2)' },
-      { v: '3', l: '^3 (×3)' },
-    ] as const) {
-      const opt = document.createElement('option');
-      opt.value = optDef.v;
-      opt.textContent = optDef.l;
-      opt.selected = this.tester.geminate === optDef.v;
-      gemSelect.appendChild(opt);
-    }
-    gemSelect.addEventListener('change', () => {
-      this.tester.geminate = gemSelect.value as '' | '1' | '2' | '3';
+    // Geminate checkbox (^3)
+    const gemCheckLbl = document.createElement('label');
+    gemCheckLbl.className = 'checkbox-label';
+    const gemCb = document.createElement('input');
+    gemCb.type = 'checkbox';
+    gemCb.checked = this.tester.geminate;
+    gemCb.addEventListener('change', () => {
+      this.tester.geminate = gemCb.checked;
       this.render();
     });
-    gemWrap.append(gemLbl, gemSelect);
+    gemCheckLbl.append(gemCb, document.createTextNode('Geminate (^3)'));
 
     const finalCheckLbl = document.createElement('label');
     finalCheckLbl.className = 'checkbox-label';
@@ -1584,7 +1659,7 @@ export class GridEditorView {
     });
     dropCheckLbl.append(dropCb, document.createTextNode('Drop Dot !'));
 
-    testerControls.append(vowelWrap, gemWrap, finalCheckLbl, dropCheckLbl);
+    testerControls.append(vowelWrap, gemCheckLbl, finalCheckLbl, dropCheckLbl);
     testerCard.appendChild(testerControls);
 
     const testerSvgBox = document.createElement('div');

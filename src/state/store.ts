@@ -10,8 +10,11 @@ import {
   type RenderOptions,
 } from '../model/types';
 
-export const STORAGE_KEY = 'kufic-chakobsa.library.v2';
-const LEGACY_STORAGE_KEY = 'kufic-chakobsa.library.v1';
+export const STORAGE_KEY = 'kufic-chakobsa.library.v3';
+const LEGACY_STORAGE_KEYS = [
+  'kufic-chakobsa.library.v1',
+  'kufic-chakobsa.library.v2',
+];
 export const MAX_HISTORY = 50;
 
 export type ActiveView = 'editor' | 'specimen' | 'composer';
@@ -447,7 +450,9 @@ export class Store {
     const storage = getSafeLocalStorage();
     if (storage) {
       try {
-        storage.removeItem(LEGACY_STORAGE_KEY);
+        for (const oldKey of LEGACY_STORAGE_KEYS) {
+          storage.removeItem(oldKey);
+        }
         const raw = storage.getItem(STORAGE_KEY);
         if (raw !== null) {
           const parsed: unknown = JSON.parse(raw);
@@ -467,6 +472,15 @@ export class Store {
                 notation: 'n:ua',
                 notes:
                   'Preposition wa ("in front of / before"), spelled etymologically as n + ua/wa',
+              });
+            }
+            if (!loaded.phrases.some((p) => p.id === 'addaam-reshii-a-zaanta')) {
+              loaded.phrases.splice(1, 0, {
+                id: 'addaam-reshii-a-zaanta',
+                name: 'Addaam reshii a-zaanta',
+                notation: 'E d^3:aa m# r:e sh:ii E z:aa n+t:a',
+                notes:
+                  'Tests geminate d^3:aa, word-final m#, long sh:ii, and zero-gap n+t conjunct',
               });
             }
             return loaded;

@@ -118,7 +118,7 @@ export interface PhraseToken {
   letterId: string;
   variantId?: string;
   dropDot?: boolean;
-  geminate?: 1 | 2 | 3;
+  geminate?: 3;
   modifiers: string[];
   finalMark?: boolean;
 }

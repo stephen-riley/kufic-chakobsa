@@ -5,10 +5,10 @@ A zero-runtime-dependency, strictly Left-to-Right (LTR) technical drafting envir
 ## Architecture & Stack
 
 - **Runtime:** Vite + TypeScript (strict `ES2022`) + vanilla DOM / SVG / Canvas (`0` runtime dependencies).
-- **Persistence:** `localStorage` autosave (`kufic-chakobsa.library.v2`), 50-step Undo/Redo (`Cmd/Ctrl+Z`, `Cmd/Ctrl+Shift+Z` / `Ctrl+Y`), and validated JSON Import/Export.
+- **Persistence:** `localStorage` autosave (`kufic-chakobsa.library.v3`), 50-step Undo/Redo (`Cmd/Ctrl+Z`, `Cmd/Ctrl+Shift+Z` / `Ctrl+Y`), and validated JSON Import/Export.
 - **Core Modules:**
-  - `src/model/` — TypeScript contracts (`types.ts`) and pure shared-*rasm* / variant operations (`skeletonSets.ts`).
-  - `src/data/seedLibrary.ts` — Seeded `7×7` Chakobsa library covering all 22 base Chakobsa characters (`' / E`, `b`, `ch`, `d`, `dh`, `f`, `g`, `h`, `j`, `k`, `l`, `m`, `n`, `q`, `r`, `s`, `sh`, `t`, `th`, `v`, `y`, `z`, plus wide `EE`), shared skeleton sets (`Ch/H/J`, `B/F`, `D/Dh`, `G/K`, `R/Z`, `S/Sh`, `T/Th`), all 14 vowels, `#`, `^1..^3`, and phrase presets.
+  - `src/model/` — TypeScript contracts (`types.ts`) and pure shared-*rasm* / variant / horizontal-shift operations (`skeletonSets.ts`).
+  - `src/data/seedLibrary.ts` — Seeded `7×7` Chakobsa library covering all 22 base Chakobsa characters (`' / E`, `b`, `ch`, `d`, `dh`, `f`, `g`, `h`, `j`, `k`, `l`, `m`, `n`, `q`, `r`, `s`, `sh`, `t`, `th`, `v`, `y`, `z`, plus wide `EE`) in orthography-document order, shared skeleton sets (`Ch/H/J`, `B/F`, `D/Dh`, `G/K`, `R/Z`, `S/Sh`, `T/Th`), all 14 vowels in document order, `#`, single geminate `^3`, and phrase presets.
   - `src/engine/` — Notation parser/serializer (`parser.ts`) and tile/cluster/frame composition engine (`composer.ts`).
   - `src/render/` — Pure SVG layer renderer (`svgRenderer.ts`) and SVG / `1×..4×` PNG exporters (`exporters.ts`).
   - `src/state/store.ts` — Reactive store, history stack, and strict structural JSON validator.
@@ -22,7 +22,7 @@ Each glyph tile sits on a configurable unit grid of height `N ∈ {5, 7, 9, 11}`
 
 | Zone | Coordinates | Purpose |
 | :--- | :--- | :--- |
-| **Left Tick Lane** | `col = 0` | Geminate ticks `^1..^3` (kept clear of consonant strokes) |
+| **Left Tick Lane** | `col = 0` | Geminate 3-dot mark `^3` (kept clear of consonant strokes) |
 | **Connector Rail** | `railRow = N - 2` (row `5` in `7×7`) | Horizontal baseline rail linking clusters and frames |
 | **Sub-Baseline Lane** | `row = N - 1` (row `6` in `7×7`) | Lower dots (`j`, `b`) and sub-baseline vowel marks (`i`, `e`, `#`) |
 
@@ -57,7 +57,7 @@ Letters that share a consonantal skeleton (*rasm*)—such as `ch / h / j`, `b / 
 Phrases are written strictly **Left-to-Right (LTR)** as space-separated clusters, with `+` joining tokens inside a cluster at `0` column gap:
 
 ```text
-<letterId>[!][@variantId][^1|^2|^3][:<modifierKey>...][#]
+<letterId>[!][@variantId][^3][:<modifierKey>...][#]
 ```
 
 | Token Syntax | Meaning | Example |
@@ -68,9 +68,10 @@ Phrases are written strictly **Left-to-Right (LTR)** as space-separated clusters
 | `@variantId` | Select skeleton variant | `l@tall-arch`, `j@extended` |
 | `:vowel` | Apply modifier (`a`, `aa`, `ai`, `e`, `au`, `o`, `i`, `ii`, `ia`, `iu`, `u`, `uu`, `ua`, `ui`) | `n:ii`, `l:i` |
 | `#` or `:#` | Apply word-final mark (`#`) | `dh#` |
-| `^1` / `^2` / `^3` | Apply geminate ticks in `col 0` | `t^2:a` |
+| `^3` | Apply 3-dot geminate doubling mark in `col 0` | `t^3:a` |
 
-- **Orthographic Base (`C-a`) vs Bare Consonants:** Consonant letters display their `C-a` base form (`Cha`, `Ha`, `Ja`, `La`, etc.) in the Grid Editor `C-a` preview and Specimen Sheet (`C-a Base` toggle). Phrase composition always uses `showCaBase: false` so bare consonants in phrases like `b!+s` or `dh#` remain unmarked unless `:a` is explicitly written.
+- **Orthographic Base vs Bare Consonants:** Consonant letters display their bare consonant label (`B`, `Ch`, `D`, `Dh`, `J`, `L`, etc.; the inherent `a` is implied) in the Grid Editor and Specimen Sheet (`C-a Base` toggle). Phrase composition always uses `showCaBase: false` so bare consonants in phrases like `b!+s` or `dh#` remain unmarked unless `:a` is explicitly written.
+- **Horizontal Symbol Shifting:** Use `← Shift` and `Shift →` in the Grid Editor toolbar to nudge all cells of the active symbol (or modifier) left/right by 1 column without cropping at grid edges.
 - **Wide Modifiers (`widthDelta`):** Long vowels (`aa`, `ii`) expand tile width by `widthDelta: 3` (`7 -> 10` columns) cleanly to the right.
 
 ---

@@ -2,12 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { createSeedLibrary } from '../src/data/seedLibrary';
 import {
   addVariant,
+  canShiftModifierHorizontal,
+  canShiftSymbolHorizontal,
   combineLetters,
   deleteVariant,
   duplicateVariant,
   getLettersForSkeleton,
   renameVariant,
   reorderVariants,
+  shiftModifierHorizontal,
+  shiftSymbolHorizontal,
   toggleVariantFlag,
   uncombineLetter,
 } from '../src/model/skeletonSets';
@@ -273,5 +277,42 @@ describe('skeletonSets pure domain operations', () => {
     deleteVariant(lib, 'rasm-l', 'tall-arch');
 
     expect(lib).toEqual(snapshot);
+  });
+
+  describe('horizontal symbol & modifier shift', () => {
+    it('shifts skeleton, dots, and highlights left/right and prevents clipping at edges', () => {
+      const lib = createSeedLibrary();
+      // rasm-e starts at col 1 ('2,1', '3,1') and ends at col 5 ('0,5'..'2,5')
+      expect(canShiftSymbolHorizontal(lib, 'rasm-e', 'default', -1)).toBe(true);
+      expect(canShiftSymbolHorizontal(lib, 'rasm-e', 'default', 1)).toBe(true);
+
+      const shiftedLeft = shiftSymbolHorizontal(lib, 'rasm-e', 'default', -1);
+      const eSkel = getSkeleton(shiftedLeft, 'rasm-e').variants[0]!;
+      expect(eSkel.cells['0,2']).toBe('br');
+      expect(eSkel.cells['0,3']).toBe('full');
+      expect(eSkel.cells['0,4']).toBe('tl');
+      expect(eSkel.cells['2,0']).toBe('full');
+      // Now at col 0, further left shift is blocked
+      expect(canShiftSymbolHorizontal(shiftedLeft, 'rasm-e', 'default', -1)).toBe(false);
+      expect(() => shiftSymbolHorizontal(shiftedLeft, 'rasm-e', 'default', -1)).toThrow();
+
+      // Also shifts letter dots cleanly for shared rasm (d & dh)
+      const shiftedDh = shiftSymbolHorizontal(lib, 'rasm-d-dh', 'default', -1);
+      expect(getLetter(shiftedDh, 'dh').dots).toEqual({ '3,2': 'full' });
+      // Original library not mutated
+      expect(getLetter(lib, 'dh').dots).toEqual({ '3,3': 'full' });
+    });
+
+    it('shifts modifier cells horizontally and enforces grid bounds', () => {
+      const lib = createSeedLibrary();
+      expect(canShiftModifierHorizontal(lib, 'i', -1)).toBe(true);
+      const shifted = shiftModifierHorizontal(lib, 'i', -1);
+      const modI = shifted.modifiers.find((m) => m.id === 'i')!;
+      expect(modI.cells).toEqual({ '6,3': 'full', '6,4': 'bl' });
+
+      // ^3 geminate is already at col 0
+      expect(canShiftModifierHorizontal(lib, 'geminate-3', -1)).toBe(false);
+      expect(() => shiftModifierHorizontal(lib, 'geminate-3', -1)).toThrow();
+    });
   });
 });

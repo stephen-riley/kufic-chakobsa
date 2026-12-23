@@ -135,7 +135,7 @@ export class PhraseComposerView {
     const inputLbl = document.createElement('label');
     inputLbl.className = 'field-label';
     inputLbl.htmlFor = 'phrase-notation-input';
-    inputLbl.textContent = 'Live Notation (+ join, ! drop-dot, @variant, :vowel, # final, ^1..^3 geminate)';
+    inputLbl.textContent = 'Live Notation (+ join, ! drop-dot, @variant, :vowel, # final, ^3 geminate)';
     this.notationInput = document.createElement('input');
     this.notationInput.id = 'phrase-notation-input';
     this.notationInput.type = 'text';
@@ -721,35 +721,7 @@ export class PhraseComposerView {
           this.commitClusters(next);
         });
 
-        // Geminate select
-        const gemSelect = document.createElement('select');
-        gemSelect.className = 'select';
-        gemSelect.setAttribute('aria-label', `Geminate for ${token.letterId}`);
-        for (const gOpt of [
-          { v: '', l: '^0' },
-          { v: '1', l: '^1' },
-          { v: '2', l: '^2' },
-          { v: '3', l: '^3' },
-        ] as const) {
-          const opt = document.createElement('option');
-          opt.value = gOpt.v;
-          opt.textContent = gOpt.l;
-          opt.selected = String(token.geminate ?? '') === gOpt.v;
-          gemSelect.appendChild(opt);
-        }
-        gemSelect.addEventListener('change', () => {
-          const next = structuredClone(clusters);
-          const target = next[ci]?.tokens[ti];
-          if (!target) return;
-          if (gemSelect.value) {
-            target.geminate = Number(gemSelect.value) as 1 | 2 | 3;
-          } else {
-            delete target.geminate;
-          }
-          this.commitClusters(next);
-        });
-
-        // Drop dot & Final toggles
+        // Drop dot, Geminate (^3) & Final toggles
         const toggleRow = document.createElement('div');
         toggleRow.className = 'tool-group';
 
@@ -768,6 +740,24 @@ export class PhraseComposerView {
           this.commitClusters(next);
         });
 
+        const gemBtn = document.createElement('button');
+        gemBtn.type = 'button';
+        gemBtn.className = 'btn btn-sm btn-toggle';
+        gemBtn.setAttribute('aria-pressed', String(token.geminate === 3));
+        gemBtn.title = 'Geminate consonant doubling (^3)';
+        gemBtn.textContent = '^3';
+        gemBtn.addEventListener('click', () => {
+          const next = structuredClone(clusters);
+          const target = next[ci]?.tokens[ti];
+          if (!target) return;
+          if (target.geminate === 3) {
+            delete target.geminate;
+          } else {
+            target.geminate = 3;
+          }
+          this.commitClusters(next);
+        });
+
         const finalBtn = document.createElement('button');
         finalBtn.type = 'button';
         finalBtn.className = 'btn btn-sm btn-toggle';
@@ -783,8 +773,8 @@ export class PhraseComposerView {
           this.commitClusters(next);
         });
 
-        toggleRow.append(dropBtn, finalBtn);
-        controls.append(varSelect, vowelSelect, gemSelect, toggleRow);
+        toggleRow.append(dropBtn, gemBtn, finalBtn);
+        controls.append(varSelect, vowelSelect, toggleRow);
 
         // Action buttons: + Join/Split, Move Left/Right, Remove
         const actions = document.createElement('div');

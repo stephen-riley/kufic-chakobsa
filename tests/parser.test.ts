@@ -11,11 +11,12 @@ describe('phrase parser & serializer', () => {
   it('round-trips canonical Chakobsa phrases', () => {
     const canonicalPhrases = [
       'y:ai l:i s+n:i dh#',
+      'E d^3:aa m# r:e sh:ii E z:aa n+t:a',
       'n:ua',
       'E l:i s+n:i dh#',
       'b!+s b!+sh',
       'ch:a h:a j:a',
-      't^2:a n:ii EE',
+      't^3:a n:ii EE',
       'l@extended:ii#',
     ];
 
@@ -47,7 +48,7 @@ describe('phrase parser & serializer', () => {
     ]);
     expect(serializePhrase(finalAlias)).toBe('dh#');
 
-    const reordered = parsePhrase('l:i@extended!^2#');
+    const reordered = parsePhrase('l:i@extended!^3#');
     expect(reordered).toEqual([
       {
         tokens: [
@@ -55,14 +56,14 @@ describe('phrase parser & serializer', () => {
             letterId: 'l',
             dropDot: true,
             variantId: 'extended',
-            geminate: 2,
+            geminate: 3,
             modifiers: ['i'],
             finalMark: true,
           },
         ],
       },
     ]);
-    expect(serializePhrase(reordered)).toBe('l!@extended^2:i#');
+    expect(serializePhrase(reordered)).toBe('l!@extended^3:i#');
   });
 
   it('serializes individual tokens in canonical order', () => {
@@ -86,9 +87,11 @@ describe('phrase parser & serializer', () => {
     { name: 'missing letterId before #', input: '#' },
     { name: 'missing letterId before !', input: '!' },
     { name: 'missing letterId before @variant', input: '@default' },
-    { name: 'missing letterId before ^geminate', input: '^1' },
+    { name: 'missing letterId before ^geminate', input: '^3' },
     { name: 'duplicate @variant', input: 'l@a@b' },
-    { name: 'duplicate ^geminate', input: 't^1^2' },
+    { name: 'duplicate ^geminate', input: 't^3^3' },
+    { name: 'removed geminate count ^1', input: 't^1' },
+    { name: 'removed geminate count ^2', input: 't^2' },
     { name: 'invalid geminate count ^4', input: 't^4' },
     { name: 'invalid geminate count ^0', input: 't^0' },
     { name: 'malformed @ with no variant ID', input: 'l@' },

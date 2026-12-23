@@ -514,7 +514,7 @@ textarea {
 .letter-item,
 .modifier-item {
   display: grid;
-  grid-template-columns: 44px 36px minmax(0, 1fr) auto;
+  grid-template-columns: 36px 44px minmax(0, 1fr) auto;
   align-items: center;
   gap: 7px;
   width: 100%;

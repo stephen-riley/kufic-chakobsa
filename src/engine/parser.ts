@@ -62,13 +62,13 @@ function parseToken(rawToken: string, clusterIndex: number): PhraseToken {
         );
       }
       const count = Number(match[1]);
-      if (count !== 1 && count !== 2 && count !== 3) {
+      if (count !== 3) {
         throw new Error(
-          `Invalid ^geminate count "${match[1]}" in token "${rawToken}" (expected ^1, ^2, or ^3)`,
+          `Invalid ^geminate count "${match[1]}" in token "${rawToken}" (expected ^3)`,
         );
       }
       seenGeminate = true;
-      token.geminate = count;
+      token.geminate = 3;
       rest = rest.slice(match[0].length);
       continue;
     }
