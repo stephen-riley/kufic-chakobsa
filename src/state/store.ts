@@ -1,4 +1,5 @@
 import { createSeedLibrary } from '../data/seedLibrary';
+import { loadThemePreference, resolveTheme } from './theme';
 import {
   cellKey,
   parseCellKey,
@@ -432,6 +433,7 @@ export class Store {
         dotMode: 'normal',
         railMode: 'overlay',
         railSameColor: false,
+        darkMode: resolveTheme(loadThemePreference()) === 'dark',
         interGlyphGap: 1,
         showCaBase: true,
         showGuides: true,

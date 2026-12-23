@@ -1,5 +1,6 @@
 import './styles/drafting.css';
 import { createStore, type ActiveView } from './state/store';
+import { initThemeController, type ThemePreference } from './state/theme';
 import { GridEditorView } from './ui/GridEditorView';
 import { PhraseComposerView } from './ui/PhraseComposerView';
 import { SpecimenView } from './ui/SpecimenView';
@@ -123,7 +124,44 @@ function mountApp(): void {
   resetBtn.className = 'btn btn-sm btn-flag';
   resetBtn.textContent = 'Reset to Seed';
 
-  actions.append(statusEl, undoBtn, redoBtn, jsonBtn, resetBtn);
+  const themeField = document.createElement('div');
+  themeField.className = 'inline-field';
+  const themeLbl = document.createElement('label');
+  themeLbl.htmlFor = 'app-theme-select';
+  themeLbl.textContent = 'Theme';
+  const themeSelect = document.createElement('select');
+  themeSelect.id = 'app-theme-select';
+  themeSelect.className = 'select';
+  themeSelect.setAttribute('aria-label', 'Color theme');
+  for (const optDef of [
+    { v: 'system', l: 'OS (Auto)' },
+    { v: 'light', l: 'Light' },
+    { v: 'dark', l: 'Dark' },
+  ] as Array<{ v: ThemePreference; l: string }>) {
+    const opt = document.createElement('option');
+    opt.value = optDef.v;
+    opt.textContent = optDef.l;
+    themeSelect.appendChild(opt);
+  }
+  themeField.append(themeLbl, themeSelect);
+
+  const themeController = initThemeController((resolved) => {
+    store.updateRenderOptions({ darkMode: resolved === 'dark' });
+  });
+  themeSelect.value = themeController.getPreference();
+  store.updateRenderOptions({ darkMode: themeController.getResolved() === 'dark' });
+
+  themeSelect.addEventListener('change', () => {
+    const pref = themeSelect.value as ThemePreference;
+    themeController.setPreference(pref);
+    setStatus(
+      pref === 'system'
+        ? `Theme set to OS (${themeController.getResolved()})`
+        : `Theme set to ${pref}`,
+    );
+  });
+
+  actions.append(statusEl, themeField, undoBtn, redoBtn, jsonBtn, resetBtn);
   header.append(brand, nav, actions);
 
   // Main View Panels

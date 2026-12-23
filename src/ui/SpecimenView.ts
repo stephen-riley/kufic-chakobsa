@@ -36,6 +36,7 @@ function renderModifierPreviewSvg(
   lib: GlyphLibrary,
   mod: ModifierPreset,
   railSameColor = false,
+  darkMode = false,
 ): string {
   const s = 13;
   const rows = lib.gridConfig.rows;
@@ -44,28 +45,39 @@ function renderModifierPreviewSvg(
   const w = cols * s;
   const h = rows * s;
 
+  const railFill = railSameColor
+    ? darkMode
+      ? '#f1f5f9'
+      : '#000000'
+    : darkMode
+      ? '#64748b'
+      : '#78909c';
+  const tickTint = darkMode ? '#60a5fa' : '#0d47a1';
+  const gridLine = darkMode ? '#2b3648' : '#e2e6ea';
+  const modFill = darkMode ? '#60a5fa' : '#0d47a1';
+
   const parts: string[] = [];
   // Subtle grid & rail context
   parts.push(
-    `<rect x="0" y="${railRow * s}" width="${w}" height="${s}" fill="${railSameColor ? '#000000' : '#78909c'}" fill-opacity="${railSameColor ? '0.95' : '0.28'}"/>`,
+    `<rect x="0" y="${railRow * s}" width="${w}" height="${s}" fill="${railFill}" fill-opacity="${railSameColor ? '0.95' : '0.28'}"/>`,
   );
   parts.push(
-    `<rect x="0" y="0" width="${s}" height="${h}" fill="#0d47a1" fill-opacity="0.06"/>`,
+    `<rect x="0" y="0" width="${s}" height="${h}" fill="${tickTint}" fill-opacity="${darkMode ? '0.1' : '0.06'}"/>`,
   );
   for (let c = 0; c <= cols; c += 1) {
     parts.push(
-      `<line x1="${c * s}" y1="0" x2="${c * s}" y2="${h}" stroke="#e2e6ea" stroke-width="1"/>`,
+      `<line x1="${c * s}" y1="0" x2="${c * s}" y2="${h}" stroke="${gridLine}" stroke-width="1"/>`,
     );
   }
   for (let r = 0; r <= rows; r += 1) {
     parts.push(
-      `<line x1="0" y1="${r * s}" x2="${w}" y2="${r * s}" stroke="#e2e6ea" stroke-width="1"/>`,
+      `<line x1="0" y1="${r * s}" x2="${w}" y2="${r * s}" stroke="${gridLine}" stroke-width="1"/>`,
     );
   }
 
   const shapeSvg = (shape: CellShape, x: number, y: number): string => {
     if (shape === 'full') {
-      return `<rect x="${x}" y="${y}" width="${s}" height="${s}" fill="#0d47a1"/>`;
+      return `<rect x="${x}" y="${y}" width="${s}" height="${s}" fill="${modFill}"/>`;
     }
     const pts =
       shape === 'tl'
@@ -75,7 +87,7 @@ function renderModifierPreviewSvg(
           : shape === 'br'
             ? `${x + s},${y} ${x + s},${y + s} ${x},${y + s}`
             : `${x},${y} ${x},${y + s} ${x + s},${y + s}`;
-    return `<polygon points="${pts}" fill="#0d47a1"/>`;
+    return `<polygon points="${pts}" fill="${modFill}"/>`;
   };
 
   for (const [k, shape] of Object.entries(mod.cells)) {
@@ -231,17 +243,18 @@ export class SpecimenView {
     guidesLbl.append(guidesCb, document.createTextNode('Guides'));
     leftControls.appendChild(guidesLbl);
 
-    // Black Rail toggle
+    // Rail = Ink toggle
     const blackRailLbl = document.createElement('label');
     blackRailLbl.className = 'checkbox-label';
-    blackRailLbl.title = 'Render the connector rail in solid black (#000000)';
+    blackRailLbl.title =
+      'Render the connector rail in the same ink color as glyph pixels (always #000000 in clean exports)';
     const blackRailCb = document.createElement('input');
     blackRailCb.type = 'checkbox';
     blackRailCb.checked = Boolean(renderOptions.railSameColor);
     blackRailCb.addEventListener('change', () => {
       this.store.updateRenderOptions({ railSameColor: blackRailCb.checked });
     });
-    blackRailLbl.append(blackRailCb, document.createTextNode('Black Rail (#000)'));
+    blackRailLbl.append(blackRailCb, document.createTextNode('Rail = Ink'));
     leftControls.appendChild(blackRailLbl);
 
     // Export controls
@@ -600,7 +613,12 @@ export class SpecimenView {
 
       const svgWrap = document.createElement('div');
       svgWrap.className = 'specimen-card-svg';
-      svgWrap.innerHTML = renderModifierPreviewSvg(lib, mod, Boolean(renderOptions.railSameColor));
+      svgWrap.innerHTML = renderModifierPreviewSvg(
+        lib,
+        mod,
+        Boolean(renderOptions.railSameColor),
+        Boolean(renderOptions.darkMode),
+      );
 
       const meta = document.createElement('div');
       meta.className = 'specimen-card-meta';

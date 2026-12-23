@@ -226,6 +226,33 @@ describe('SVG renderer', () => {
     expect(svg).toContain('fill="#0d47a1"');
   });
 
+  it('uses dark-mode workspace ink (#f1f5f9) when darkMode is true, while keeping monochromeClean #000000', () => {
+    const lib = createSeedLibrary();
+    const layout = composeLinearPhrase(lib, parsePhrase('E l:i'), {
+      ...defaultOpts,
+      darkMode: true,
+      railSameColor: true,
+    });
+    const darkSvg = renderLinearSvg(layout, {
+      ...defaultOpts,
+      darkMode: true,
+      railSameColor: true,
+    });
+    expect(darkSvg).toContain('fill="#f1f5f9"');
+    expect(darkSvg).toContain('fill="#60a5fa"');
+    expect(darkSvg).toContain('stroke="#2b3648"');
+
+    const cleanFromDark = renderLinearSvg(layout, {
+      ...defaultOpts,
+      darkMode: true,
+      railSameColor: true,
+      monochromeClean: true,
+    });
+    const cleanFills = [...cleanFromDark.matchAll(/fill="([^"]+)"/g)].map((m) => m[1]);
+    expect(cleanFills.length).toBeGreaterThan(0);
+    expect(cleanFills.every((f) => f === '#000000')).toBe(true);
+  });
+
   it('renders specimen contact sheet with all, flagged, shared, and variants filters', () => {
     const lib = createSeedLibrary();
 

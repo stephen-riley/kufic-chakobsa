@@ -3,6 +3,7 @@
   --bg-surface: #ffffff;
   --bg-subtle: #f1f4f8;
   --bg-hover: #eef2f6;
+  --stage-dot: #dde3ea;
   --border-hairline: #e2e6ea;
   --border-strong: #cbd5e1;
   --text-primary: #0f172a;
@@ -12,13 +13,47 @@
   --accent-blueprint-hover: #09357a;
   --accent-blueprint-soft: rgba(13, 71, 161, 0.08);
   --accent-blueprint-mid: rgba(13, 71, 161, 0.16);
+  --btn-primary-bg: #0d47a1;
+  --btn-primary-hover: #09357a;
   --flag-red: #c62828;
+  --flag-red-solid: #c62828;
   --flag-red-soft: rgba(198, 40, 40, 0.1);
   --flag-red-border: rgba(198, 40, 40, 0.35);
+  --swatch-border: rgba(15, 23, 42, 0.2);
+  --shadow-canvas: 0 1px 4px rgba(15, 23, 42, 0.06);
+  --shadow-dialog: 0 12px 32px rgba(15, 23, 42, 0.18);
+  --backdrop-dialog: rgba(15, 23, 42, 0.42);
   --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
   --radius-sm: 4px;
   --radius-md: 6px;
+}
+
+:root[data-theme="dark"] {
+  --bg-paper: #0b111b;
+  --bg-surface: #131c2b;
+  --bg-subtle: #1a2538;
+  --bg-hover: #212f46;
+  --stage-dot: #243247;
+  --border-hairline: #253349;
+  --border-strong: #374a67;
+  --text-primary: #e8eef7;
+  --text-secondary: #c4d0e0;
+  --text-muted: #8fa3bd;
+  --accent-blueprint: #60a5fa;
+  --accent-blueprint-hover: #93c5fd;
+  --accent-blueprint-soft: rgba(96, 165, 250, 0.14);
+  --accent-blueprint-mid: rgba(96, 165, 250, 0.32);
+  --btn-primary-bg: #2563eb;
+  --btn-primary-hover: #1d4ed8;
+  --flag-red: #f87171;
+  --flag-red-solid: #dc2626;
+  --flag-red-soft: rgba(248, 113, 113, 0.14);
+  --flag-red-border: rgba(248, 113, 113, 0.38);
+  --swatch-border: rgba(226, 232, 240, 0.25);
+  --shadow-canvas: 0 2px 8px rgba(0, 0, 0, 0.35);
+  --shadow-dialog: 0 16px 40px rgba(0, 0, 0, 0.55);
+  --backdrop-dialog: rgba(2, 6, 15, 0.72);
 }
 
 *,
@@ -207,7 +242,7 @@ textarea {
 
 .btn:hover:not(:disabled) {
   background: var(--bg-hover);
-  border-color: #94a3b8;
+  border-color: var(--border-strong);
 }
 
 .btn:disabled {
@@ -216,14 +251,14 @@ textarea {
 }
 
 .btn-primary {
-  background: var(--accent-blueprint);
-  border-color: var(--accent-blueprint);
+  background: var(--btn-primary-bg);
+  border-color: var(--btn-primary-bg);
   color: #ffffff;
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--accent-blueprint-hover);
-  border-color: var(--accent-blueprint-hover);
+  background: var(--btn-primary-hover);
+  border-color: var(--btn-primary-hover);
 }
 
 .btn-flag {
@@ -234,8 +269,8 @@ textarea {
 
 .btn-flag[aria-pressed="true"],
 .btn-flag.active {
-  background: var(--flag-red);
-  border-color: var(--flag-red);
+  background: var(--flag-red-solid);
+  border-color: var(--flag-red-solid);
   color: #ffffff;
 }
 
@@ -527,7 +562,7 @@ textarea {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #ffffff;
+  background: var(--bg-paper);
   border: 1px solid var(--border-hairline);
   border-radius: 3px;
   overflow: hidden;
@@ -539,6 +574,10 @@ textarea {
   max-height: 30px;
   object-fit: contain;
   display: block;
+}
+
+:root[data-theme="dark"] .chakobsa-ref-img {
+  filter: invert(0.92);
 }
 
 .ref-glyph-placeholder {
@@ -553,7 +592,7 @@ textarea {
   justify-content: center;
   width: 26px;
   height: 26px;
-  background: #ffffff;
+  background: var(--bg-paper);
   border: 1px solid var(--border-hairline);
   border-radius: 3px;
   flex-shrink: 0;
@@ -663,7 +702,7 @@ textarea {
   justify-content: center;
   padding: 16px;
   background:
-    radial-gradient(circle at 1px 1px, #dde3ea 1px, transparent 0) 0 0 / 16px 16px,
+    radial-gradient(circle at 1px 1px, var(--stage-dot) 1px, transparent 0) 0 0 / 16px 16px,
     var(--bg-paper);
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-sm);
@@ -674,7 +713,7 @@ textarea {
   display: block;
   background: var(--bg-surface);
   border: 1px solid var(--border-strong);
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.06);
+  box-shadow: var(--shadow-canvas);
   touch-action: none;
   user-select: none;
   cursor: crosshair;
@@ -703,7 +742,7 @@ textarea {
   width: 10px;
   height: 10px;
   border-radius: 2px;
-  border: 1px solid rgba(15, 23, 42, 0.2);
+  border: 1px solid var(--swatch-border);
 }
 
 /* Right Panel: Variants & Preview */
@@ -963,7 +1002,7 @@ textarea {
   padding: 20px;
   min-height: 220px;
   background:
-    radial-gradient(circle at 1px 1px, #dde3ea 1px, transparent 0) 0 0 / 16px 16px,
+    radial-gradient(circle at 1px 1px, var(--stage-dot) 1px, transparent 0) 0 0 / 16px 16px,
     var(--bg-paper);
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-sm);
@@ -992,7 +1031,7 @@ dialog {
   color: var(--text-primary);
   max-width: min(560px, calc(100vw - 24px));
   width: 100%;
-  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);
+  box-shadow: var(--shadow-dialog);
 }
 
 dialog:modal {
@@ -1000,7 +1039,7 @@ dialog:modal {
 }
 
 dialog::backdrop {
-  background: rgba(15, 23, 42, 0.42);
+  background: var(--backdrop-dialog);
   overflow: hidden;
   overscroll-behavior: contain;
 }

@@ -358,15 +358,18 @@ export class GridEditorView {
 
         const thumbWrap = document.createElement('div');
         thumbWrap.className = 'item-thumb';
-        const railSameColor = Boolean(this.store.getState().renderOptions.railSameColor);
+        const renderOpts = this.store.getState().renderOptions;
+        const railSameColor = Boolean(renderOpts.railSameColor);
+        const darkMode = Boolean(renderOpts.darkMode);
         try {
           const tile = composeLetterTile(
             lib,
             { letterId: letter.id, modifiers: [] },
             {
-              dotMode: this.store.getState().renderOptions.dotMode,
+              dotMode: renderOpts.dotMode,
               railMode: 'overlay',
               railSameColor,
+              darkMode,
               interGlyphGap: 1,
               showCaBase: true,
               showGuides: false,
@@ -375,9 +378,10 @@ export class GridEditorView {
             },
           );
           thumbWrap.innerHTML = renderTileSvg(tile, {
-            dotMode: this.store.getState().renderOptions.dotMode,
+            dotMode: renderOpts.dotMode,
             railMode: 'overlay',
             railSameColor,
+            darkMode,
             interGlyphGap: 1,
             showCaBase: true,
             showGuides: false,
@@ -515,17 +519,24 @@ export class GridEditorView {
     const s = 4;
     const rows = lib.gridConfig.rows;
     const cols = lib.gridConfig.defaultCols + (mod.widthDelta ?? 0);
+    const renderOpts = this.store.getState().renderOptions;
+    const dark = Boolean(renderOpts.darkMode);
+    const modColor = dark ? '#60a5fa' : '#0d47a1';
     const shapes: string[] = [];
     for (const [k, shape] of Object.entries(mod.cells)) {
       const p = parseCellKey(k);
       if (!p || p.row < 0 || p.row >= rows || p.col < 0 || p.col >= cols) continue;
-      shapes.push(cellPolygonSvg(shape, p.col * s, p.row * s, s, '#0d47a1'));
+      shapes.push(cellPolygonSvg(shape, p.col * s, p.row * s, s, modColor));
     }
     const railRow = rows - lib.gridConfig.railRowOffsetFromBottom;
-    const railColor = this.store.getState().renderOptions.railSameColor
-      ? '#000000'
-      : '#78909c';
-    const railOpacity = this.store.getState().renderOptions.railSameColor ? '0.95' : '0.35';
+    const railColor = renderOpts.railSameColor
+      ? dark
+        ? '#f1f5f9'
+        : '#000000'
+      : dark
+        ? '#64748b'
+        : '#78909c';
+    const railOpacity = renderOpts.railSameColor ? '0.95' : '0.35';
     return (
       `<svg aria-hidden="true" width="${cols * s}" height="${rows * s}" viewBox="0 0 ${cols * s} ${rows * s}">` +
       `<rect x="0" y="${railRow * s}" width="${cols * s}" height="${s}" fill="${railColor}" fill-opacity="${railOpacity}"/>` +
@@ -788,14 +799,15 @@ export class GridEditorView {
 
     const railSameLbl = document.createElement('label');
     railSameLbl.className = 'checkbox-label';
-    railSameLbl.title = 'Render the connector rail in solid black (#000000) matching regular glyph pixels';
+    railSameLbl.title =
+      'Render the connector rail in the same ink color as glyph pixels (always #000000 in clean exports)';
     const railSameCb = document.createElement('input');
     railSameCb.type = 'checkbox';
     railSameCb.checked = Boolean(this.store.getState().renderOptions.railSameColor);
     railSameCb.addEventListener('change', () => {
       this.store.updateRenderOptions({ railSameColor: railSameCb.checked });
     });
-    railSameLbl.append(railSameCb, document.createTextNode('Black Rail (#000)'));
+    railSameLbl.append(railSameCb, document.createTextNode('Rail = Ink'));
     guidesGroup.appendChild(railSameLbl);
 
     toolbar2.appendChild(guidesGroup);
@@ -819,18 +831,25 @@ export class GridEditorView {
     stage.appendChild(svg);
     body.appendChild(stage);
 
-    const railLegendColor = this.store.getState().renderOptions.railSameColor
-      ? '#000000'
-      : '#78909c';
+    const renderOpts = this.store.getState().renderOptions;
+    const dark = Boolean(renderOpts.darkMode);
+    const inkColor = dark ? '#f1f5f9' : '#000000';
+    const railLegendColor = renderOpts.railSameColor
+      ? inkColor
+      : dark
+        ? '#64748b'
+        : '#78909c';
+    const modLegendColor = dark ? '#60a5fa' : '#0d47a1';
+    const hlLegendColor = dark ? '#f87171' : '#c62828';
     const legend = document.createElement('div');
     legend.className = 'canvas-legend';
     legend.innerHTML =
       `<span>Left-drag: paint (${this.eraseToolActive ? 'Erase' : this.activeBrush}) · Right-drag: erase</span>` +
       `<span class="tool-group">` +
-      `<span class="legend-swatch"><span class="swatch-box" style="background:#000000"></span>Skeleton/Dots</span>` +
+      `<span class="legend-swatch"><span class="swatch-box" style="background:${inkColor}"></span>Skeleton</span>` +
       `<span class="legend-swatch"><span class="swatch-box" style="background:${railLegendColor}"></span>Rail</span>` +
-      `<span class="legend-swatch"><span class="swatch-box" style="background:#0d47a1"></span>Modifier</span>` +
-      `<span class="legend-swatch"><span class="swatch-box" style="background:#c62828"></span>Highlight</span>` +
+      `<span class="legend-swatch"><span class="swatch-box" style="background:${modLegendColor}"></span>Dots/Mod</span>` +
+      `<span class="legend-swatch"><span class="swatch-box" style="background:${hlLegendColor}"></span>Highlight</span>` +
       `</span>`;
     body.appendChild(legend);
 
@@ -882,26 +901,35 @@ export class GridEditorView {
 
     const parts: string[] = [];
 
+    const renderOpts = this.store.getState().renderOptions;
+    const dark = Boolean(renderOpts.darkMode);
+    const inkColor = dark ? '#f1f5f9' : '#000000';
+    const accentColor = dark ? '#60a5fa' : '#0d47a1';
+    const subTintColor = dark ? '#94a3b8' : '#64748b';
+    const flagColor = dark ? '#f87171' : '#c62828';
+    const gridStroke = dark ? '#2b3648' : '#cbd5e1';
+    const coordColor = dark ? '#64748b' : '#94a3b8';
+
     // Zone tints
     if (this.zones.tickLane && cols > 0) {
       parts.push(
-        `<rect x="0" y="0" width="${s}" height="${height}" fill="#0d47a1" fill-opacity="0.06" pointer-events="none"/>`,
+        `<rect x="0" y="0" width="${s}" height="${height}" fill="${accentColor}" fill-opacity="${dark ? '0.1' : '0.06'}" pointer-events="none"/>`,
       );
     }
     if (this.zones.railLane && railRow >= 0 && railRow < rows) {
       parts.push(
-        `<rect x="0" y="${railRow * s}" width="${width}" height="${s}" fill="#0d47a1" fill-opacity="0.09" pointer-events="none"/>`,
+        `<rect x="0" y="${railRow * s}" width="${width}" height="${s}" fill="${accentColor}" fill-opacity="${dark ? '0.13' : '0.09'}" pointer-events="none"/>`,
       );
     }
     if (this.zones.subBaseline && subRow >= 0 && subRow < rows) {
       parts.push(
-        `<rect x="0" y="${subRow * s}" width="${width}" height="${s}" fill="#64748b" fill-opacity="0.08" pointer-events="none"/>`,
+        `<rect x="0" y="${subRow * s}" width="${width}" height="${s}" fill="${subTintColor}" fill-opacity="${dark ? '0.12' : '0.08'}" pointer-events="none"/>`,
       );
     }
 
-    const railSameColor = Boolean(this.store.getState().renderOptions.railSameColor);
-    const defaultRailFill = railSameColor ? '#000000' : '#78909c';
-    const bakedRailFill = railSameColor ? '#000000' : '#334155';
+    const railSameColor = Boolean(renderOpts.railSameColor);
+    const defaultRailFill = railSameColor ? inkColor : dark ? '#64748b' : '#78909c';
+    const bakedRailFill = railSameColor ? inkColor : dark ? '#94a3b8' : '#334155';
 
     if (isModMode && modifier) {
       // Show subtle default rail reference
@@ -922,7 +950,7 @@ export class GridEditorView {
       for (const [k, shape] of Object.entries(modifier.cells)) {
         const p = parseCellKey(k);
         if (!p || p.row < 0 || p.row >= rows || p.col < 0 || p.col >= cols) continue;
-        parts.push(cellPolygonSvg(shape, p.col * s, p.row * s, s, '#0d47a1', 0.9));
+        parts.push(cellPolygonSvg(shape, p.col * s, p.row * s, s, accentColor, 0.9));
       }
     } else if (letter && skeleton && variant) {
       // Rail layer
@@ -968,7 +996,7 @@ export class GridEditorView {
             p.col * s,
             p.row * s,
             s,
-            '#000000',
+            inkColor,
             this.activeLayer === 'skeleton' ? 0.95 : 0.65,
           ),
         );
@@ -990,7 +1018,7 @@ export class GridEditorView {
             c * s,
             r * s,
             s,
-            '#0d47a1',
+            accentColor,
             this.activeLayer === 'dots' ? 0.95 : 0.72,
           ),
         );
@@ -1007,7 +1035,7 @@ export class GridEditorView {
               p.col * s,
               p.row * s,
               s,
-              '#c62828',
+              flagColor,
               this.activeLayer === 'highlights' ? 0.7 : 0.35,
             ),
           );
@@ -1019,12 +1047,12 @@ export class GridEditorView {
     if (this.zones.gridLines) {
       for (let c = 0; c <= cols; c += 1) {
         parts.push(
-          `<line x1="${c * s}" y1="0" x2="${c * s}" y2="${height}" stroke="#cbd5e1" stroke-width="1" pointer-events="none"/>`,
+          `<line x1="${c * s}" y1="0" x2="${c * s}" y2="${height}" stroke="${gridStroke}" stroke-width="1" pointer-events="none"/>`,
         );
       }
       for (let r = 0; r <= rows; r += 1) {
         parts.push(
-          `<line x1="0" y1="${r * s}" x2="${width}" y2="${r * s}" stroke="#cbd5e1" stroke-width="1" pointer-events="none"/>`,
+          `<line x1="0" y1="${r * s}" x2="${width}" y2="${r * s}" stroke="${gridStroke}" stroke-width="1" pointer-events="none"/>`,
         );
       }
     }
@@ -1032,7 +1060,7 @@ export class GridEditorView {
     for (let r = 0; r < rows; r += 1) {
       for (let c = 0; c < cols; c += 1) {
         parts.push(
-          `<text x="${c * s + 3}" y="${r * s + 11}" font-family="ui-monospace, monospace" font-size="9" fill="#94a3b8" pointer-events="none">${r},${c}</text>`,
+          `<text x="${c * s + 3}" y="${r * s + 11}" font-family="ui-monospace, monospace" font-size="9" fill="${coordColor}" pointer-events="none">${r},${c}</text>`,
         );
       }
     }

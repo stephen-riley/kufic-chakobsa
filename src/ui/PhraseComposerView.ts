@@ -382,13 +382,14 @@ export class PhraseComposerView {
 
     const blackRailLbl = document.createElement('label');
     blackRailLbl.className = 'checkbox-label';
-    blackRailLbl.title = 'Render the connector rail in solid black (#000000)';
+    blackRailLbl.title =
+      'Render the connector rail in the same ink color as glyph pixels (always #000000 in clean exports)';
     this.blackRailCb = document.createElement('input');
     this.blackRailCb.type = 'checkbox';
     this.blackRailCb.addEventListener('change', () => {
       this.store.updateRenderOptions({ railSameColor: this.blackRailCb.checked });
     });
-    blackRailLbl.append(this.blackRailCb, document.createTextNode('Black Rail (#000)'));
+    blackRailLbl.append(this.blackRailCb, document.createTextNode('Rail = Ink'));
 
     sharedGroup.append(gapField, dotsField, railField, guidesLbl, hlLbl, blackRailLbl);
     sharedBar.appendChild(sharedGroup);

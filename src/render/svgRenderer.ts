@@ -117,6 +117,7 @@ function renderGridGuides(
   offsetX: number,
   offsetY: number,
   tickLaneCols: number[] = [0],
+  darkMode = false,
 ): string {
   if (rows <= 0 || cols <= 0) {
     return '<g data-layer="guides"></g>';
@@ -125,39 +126,42 @@ function renderGridGuides(
   const width = cols * s;
   const height = rows * s;
   const parts: string[] = [];
+  const accentFill = darkMode ? '#60a5fa' : '#0d47a1';
+  const subFill = darkMode ? '#94a3b8' : '#64748b';
+  const lineStroke = darkMode ? '#2b3648' : '#d0d7de';
 
   for (const tickCol of tickLaneCols) {
     if (tickCol >= 0 && tickCol < cols) {
       parts.push(
-        `<rect x="${fmt(offsetX + tickCol * s)}" y="${fmt(offsetY)}" width="${fmt(s)}" height="${fmt(height)}" fill="#0d47a1" fill-opacity="0.06" />`,
+        `<rect x="${fmt(offsetX + tickCol * s)}" y="${fmt(offsetY)}" width="${fmt(s)}" height="${fmt(height)}" fill="${accentFill}" fill-opacity="${darkMode ? '0.09' : '0.06'}" />`,
       );
     }
   }
 
   if (railRow >= 0 && railRow < rows) {
     parts.push(
-      `<rect x="${fmt(offsetX)}" y="${fmt(offsetY + railRow * s)}" width="${fmt(width)}" height="${fmt(s)}" fill="#0d47a1" fill-opacity="0.08" />`,
+      `<rect x="${fmt(offsetX)}" y="${fmt(offsetY + railRow * s)}" width="${fmt(width)}" height="${fmt(s)}" fill="${accentFill}" fill-opacity="${darkMode ? '0.12' : '0.08'}" />`,
     );
   }
 
   const subBaselineRow = rows - 1;
   if (subBaselineRow >= 0 && subBaselineRow < rows) {
     parts.push(
-      `<rect x="${fmt(offsetX)}" y="${fmt(offsetY + subBaselineRow * s)}" width="${fmt(width)}" height="${fmt(s)}" fill="#64748b" fill-opacity="0.08" />`,
+      `<rect x="${fmt(offsetX)}" y="${fmt(offsetY + subBaselineRow * s)}" width="${fmt(width)}" height="${fmt(s)}" fill="${subFill}" fill-opacity="${darkMode ? '0.12' : '0.08'}" />`,
     );
   }
 
   for (let c = 0; c <= cols; c += 1) {
     const gx = offsetX + c * s;
     parts.push(
-      `<line x1="${fmt(gx)}" y1="${fmt(offsetY)}" x2="${fmt(gx)}" y2="${fmt(offsetY + height)}" stroke="#d0d7de" stroke-width="1" />`,
+      `<line x1="${fmt(gx)}" y1="${fmt(offsetY)}" x2="${fmt(gx)}" y2="${fmt(offsetY + height)}" stroke="${lineStroke}" stroke-width="1" />`,
     );
   }
 
   for (let r = 0; r <= rows; r += 1) {
     const gy = offsetY + r * s;
     parts.push(
-      `<line x1="${fmt(offsetX)}" y1="${fmt(gy)}" x2="${fmt(offsetX + width)}" y2="${fmt(gy)}" stroke="#d0d7de" stroke-width="1" />`,
+      `<line x1="${fmt(offsetX)}" y1="${fmt(gy)}" x2="${fmt(offsetX + width)}" y2="${fmt(gy)}" stroke="${lineStroke}" stroke-width="1" />`,
     );
   }
 
@@ -180,6 +184,20 @@ function getLayerColors(options: RenderOptions): LayerColors {
       dots: '#000000',
       modifiers: '#000000',
       highlights: '#000000',
+    };
+  }
+  if (options.darkMode) {
+    const ink = '#f1f5f9';
+    return {
+      rail: options.railSameColor
+        ? ink
+        : options.railMode === 'baked'
+          ? '#94a3b8'
+          : '#64748b',
+      skeleton: ink,
+      dots: ink,
+      modifiers: '#60a5fa',
+      highlights: '#f87171',
     };
   }
   return {
@@ -224,7 +242,16 @@ export function renderTileInnerGroups(
 
   if (!clean && options.showGuides) {
     groups.push(
-      renderGridGuides(tile.rows, tile.cols, tile.railRow, s, offsetX, offsetY, [0]),
+      renderGridGuides(
+        tile.rows,
+        tile.cols,
+        tile.railRow,
+        s,
+        offsetX,
+        offsetY,
+        [0],
+        Boolean(options.darkMode),
+      ),
     );
   }
 
@@ -301,6 +328,7 @@ function renderLinearInnerGroups(layout: LinearLayout, options: RenderOptions): 
         0,
         0,
         tickCols,
+        Boolean(options.darkMode),
       ),
     );
   }
@@ -407,7 +435,7 @@ export function renderFrameSvg(frame: FrameLayout, options: RenderOptions): stri
 
     if (!clean && options.showGuides) {
       cornerParts.push(
-        renderGridGuides(corner.size, corner.size, -1, s, 0, 0, []),
+        renderGridGuides(corner.size, corner.size, -1, s, 0, 0, [], Boolean(options.darkMode)),
       );
     }
 
@@ -429,12 +457,13 @@ export function renderFrameSvg(frame: FrameLayout, options: RenderOptions): stri
     const midY = cpy + cph / 2;
     const titleSize = Math.max(12, Math.min(28, Math.round(Math.min(cpw, cph) * 0.08)));
     const subtitleSize = Math.max(10, Math.round(titleSize * 0.65));
+    const dark = Boolean(options.darkMode);
 
     parts.push(
       `<g data-layer="centerpiece">` +
-        `<rect x="${fmt(cpx)}" y="${fmt(cpy)}" width="${fmt(cpw)}" height="${fmt(cph)}" fill="#f8f9fa" stroke="#e2e6ea" stroke-width="1" />` +
-        `<text x="${fmt(midX)}" y="${fmt(midY - subtitleSize * 0.4)}" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="${fmt(titleSize)}" font-weight="700" fill="#0d47a1">${escapeXml(cp.title)}</text>` +
-        `<text x="${fmt(midX)}" y="${fmt(midY + titleSize * 0.9)}" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="${fmt(subtitleSize)}" fill="#475569">${escapeXml(cp.subtitle)}</text>` +
+        `<rect x="${fmt(cpx)}" y="${fmt(cpy)}" width="${fmt(cpw)}" height="${fmt(cph)}" fill="${dark ? '#131c2b' : '#f8f9fa'}" stroke="${dark ? '#253349' : '#e2e6ea'}" stroke-width="1" />` +
+        `<text x="${fmt(midX)}" y="${fmt(midY - subtitleSize * 0.4)}" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="${fmt(titleSize)}" font-weight="700" fill="${dark ? '#60a5fa' : '#0d47a1'}">${escapeXml(cp.title)}</text>` +
+        `<text x="${fmt(midX)}" y="${fmt(midY + titleSize * 0.9)}" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="${fmt(subtitleSize)}" fill="${dark ? '#8fa3bd' : '#475569'}">${escapeXml(cp.subtitle)}</text>` +
         `</g>`,
     );
   }
@@ -555,12 +584,13 @@ export function renderSpecimenSvg(
   const cardPad = 12;
   const headerHeight = clean ? 0 : 34;
 
+  const dark = Boolean(options.darkMode);
   if (items.length === 0) {
     const emptyW = 320;
     const emptyH = 120;
     const emptyBody = clean
       ? ''
-      : `<text x="160" y="64" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" fill="#64748b">No specimen items match filter "${escapeXml(filter)}"</text>`;
+      : `<text x="160" y="64" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" fill="${dark ? '#8fa3bd' : '#64748b'}">No specimen items match filter "${escapeXml(filter)}"</text>`;
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${emptyW}" height="${emptyH}" viewBox="0 0 ${emptyW} ${emptyH}">${emptyBody}</svg>`;
   }
 
@@ -594,13 +624,19 @@ export function renderSpecimenSvg(
     const tileY = y + cardPad;
 
     if (!clean) {
-      const borderStroke = item.flagged ? '#c62828' : '#e2e6ea';
+      const borderStroke = item.flagged
+        ? dark
+          ? '#f87171'
+          : '#c62828'
+        : dark
+          ? '#253349'
+          : '#e2e6ea';
       parts.push(
         `<g data-specimen-item="${escapeXml(item.tile.letter.id)}">` +
-          `<rect x="${fmt(x)}" y="${fmt(y)}" width="${fmt(cellW)}" height="${fmt(cellH)}" rx="4" fill="#ffffff" stroke="${borderStroke}" stroke-width="1" />` +
+          `<rect x="${fmt(x)}" y="${fmt(y)}" width="${fmt(cellW)}" height="${fmt(cellH)}" rx="4" fill="${dark ? '#131c2b' : '#ffffff'}" stroke="${borderStroke}" stroke-width="1" />` +
           renderTileInnerGroups(item.tile, options, tileX, tileY) +
-          `<text x="${fmt(x + cellW / 2)}" y="${fmt(tileY + maxTileH + 16)}" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" fill="#0f172a">${escapeXml(item.title)}</text>` +
-          `<text x="${fmt(x + cellW / 2)}" y="${fmt(tileY + maxTileH + 30)}" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="${item.flagged ? '#c62828' : '#64748b'}">${escapeXml(item.subtitle)}</text>` +
+          `<text x="${fmt(x + cellW / 2)}" y="${fmt(tileY + maxTileH + 16)}" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" fill="${dark ? '#e8eef7' : '#0f172a'}">${escapeXml(item.title)}</text>` +
+          `<text x="${fmt(x + cellW / 2)}" y="${fmt(tileY + maxTileH + 30)}" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="${item.flagged ? (dark ? '#f87171' : '#c62828') : dark ? '#8fa3bd' : '#64748b'}">${escapeXml(item.subtitle)}</text>` +
           `</g>`,
       );
     } else {
