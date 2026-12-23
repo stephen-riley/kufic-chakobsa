@@ -1,0 +1,35 @@
+# Dependencies
+node_modules/
+
+# Build & bundler outputs
+dist/
+dist-ssr/
+.vite/
+*.tsbuildinfo
+
+# Test & coverage outputs
+coverage/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Local environment files
+.env
+.env.local
+.env.*.local
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Editors / IDEs
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+*~

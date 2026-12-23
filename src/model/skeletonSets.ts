@@ -1,0 +1,410 @@
+import type {
+  CellMap,
+  DotOffset,
+  GlyphLibrary,
+  LetterEntry,
+  ModifierPreset,
+  PhrasePreset,
+  SkeletonSet,
+  SkeletonVariant,
+} from './types';
+
+function cloneCellMap(map: CellMap): CellMap {
+  return { ...map };
+}
+
+function cloneVariant(variant: SkeletonVariant): SkeletonVariant {
+  const copy: SkeletonVariant = {
+    id: variant.id,
+    name: variant.name,
+    cells: cloneCellMap(variant.cells),
+  };
+  if (variant.cols !== undefined) {
+    copy.cols = variant.cols;
+  }
+  if (variant.railCells !== undefined) {
+    copy.railCells = cloneCellMap(variant.railCells);
+  }
+  if (variant.highlightCells !== undefined) {
+    copy.highlightCells = cloneCellMap(variant.highlightCells);
+  }
+  if (variant.flagged !== undefined) {
+    copy.flagged = variant.flagged;
+  }
+  if (variant.flagNote !== undefined) {
+    copy.flagNote = variant.flagNote;
+  }
+  return copy;
+}
+
+function cloneSkeleton(skeleton: SkeletonSet): SkeletonSet {
+  const copy: SkeletonSet = {
+    id: skeleton.id,
+    name: skeleton.name,
+    kind: skeleton.kind,
+    variants: skeleton.variants.map(cloneVariant),
+  };
+  if (skeleton.rows !== undefined) {
+    copy.rows = skeleton.rows;
+  }
+  if (skeleton.defaultCols !== undefined) {
+    copy.defaultCols = skeleton.defaultCols;
+  }
+  return copy;
+}
+
+function cloneDotOffsets(
+  offsets: Record<string, DotOffset>,
+): Record<string, DotOffset> {
+  const out: Record<string, DotOffset> = {};
+  for (const [k, v] of Object.entries(offsets)) {
+    out[k] = { dRow: v.dRow, dCol: v.dCol };
+  }
+  return out;
+}
+
+function cloneLetter(letter: LetterEntry): LetterEntry {
+  const copy: LetterEntry = {
+    id: letter.id,
+    label: letter.label,
+    baseLabel: letter.baseLabel,
+    skeletonId: letter.skeletonId,
+    dots: cloneCellMap(letter.dots),
+  };
+  if (letter.dotOffsetsByVariant !== undefined) {
+    copy.dotOffsetsByVariant = cloneDotOffsets(letter.dotOffsetsByVariant);
+  }
+  if (letter.defaultVariantId !== undefined) {
+    copy.defaultVariantId = letter.defaultVariantId;
+  }
+  return copy;
+}
+
+function cloneModifier(mod: ModifierPreset): ModifierPreset {
+  const copy: ModifierPreset = {
+    id: mod.id,
+    tokenKey: mod.tokenKey,
+    label: mod.label,
+    category: mod.category,
+    cells: cloneCellMap(mod.cells),
+  };
+  if (mod.widthDelta !== undefined) {
+    copy.widthDelta = mod.widthDelta;
+  }
+  if (mod.flagged !== undefined) {
+    copy.flagged = mod.flagged;
+  }
+  if (mod.notes !== undefined) {
+    copy.notes = mod.notes;
+  }
+  return copy;
+}
+
+function clonePhrase(phrase: PhrasePreset): PhrasePreset {
+  const copy: PhrasePreset = {
+    id: phrase.id,
+    name: phrase.name,
+    notation: phrase.notation,
+  };
+  if (phrase.notes !== undefined) {
+    copy.notes = phrase.notes;
+  }
+  return copy;
+}
+
+function cloneLibrary(lib: GlyphLibrary): GlyphLibrary {
+  const copy: GlyphLibrary = {
+    schemaVersion: lib.schemaVersion,
+    gridConfig: { ...lib.gridConfig },
+    skeletons: lib.skeletons.map(cloneSkeleton),
+    letters: lib.letters.map(cloneLetter),
+    modifiers: lib.modifiers.map(cloneModifier),
+    phrases: lib.phrases.map(clonePhrase),
+  };
+  if (lib.name !== undefined) {
+    copy.name = lib.name;
+  }
+  return copy;
+}
+
+function sanitizeIdBase(raw: string, fallback: string): string {
+  const cleaned = raw
+    .trim()
+    .toLowerCase()
+    .replace(/'/g, '')
+    .replace(/[^a-z0-9_-]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return cleaned.length > 0 ? cleaned : fallback;
+}
+
+function makeUniqueId(existingIds: Set<string>, rawBase: string, fallback: string): string {
+  const base = sanitizeIdBase(rawBase, fallback);
+  if (!existingIds.has(base)) {
+    return base;
+  }
+  let n = 2;
+  while (existingIds.has(`${base}-${n}`)) {
+    n += 1;
+  }
+  return `${base}-${n}`;
+}
+
+function makeUniqueSkeletonId(lib: GlyphLibrary, rawBase: string): string {
+  const existing = new Set(lib.skeletons.map((s) => s.id));
+  return makeUniqueId(existing, rawBase, 'skeleton');
+}
+
+function findSkeletonOrThrow(lib: GlyphLibrary, skeletonId: string): SkeletonSet {
+  const skeleton = lib.skeletons.find((s) => s.id === skeletonId);
+  if (!skeleton) {
+    throw new Error(`Unknown skeleton ID: "${skeletonId}"`);
+  }
+  return skeleton;
+}
+
+function findVariantOrThrow(skeleton: SkeletonSet, variantId: string): SkeletonVariant {
+  const variant = skeleton.variants.find((v) => v.id === variantId);
+  if (!variant) {
+    throw new Error(`Unknown variant ID "${variantId}" on skeleton "${skeleton.id}"`);
+  }
+  return variant;
+}
+
+export function getLettersForSkeleton(lib: GlyphLibrary, skeletonId: string): LetterEntry[] {
+  return lib.letters.filter((l) => l.skeletonId === skeletonId);
+}
+
+export function combineLetters(
+  lib: GlyphLibrary,
+  letterIds: string[],
+  baseSkeletonId: string,
+): GlyphLibrary {
+  const uniqueIds: string[] = [];
+  const seen = new Set<string>();
+  for (const id of letterIds) {
+    if (!seen.has(id)) {
+      seen.add(id);
+      uniqueIds.push(id);
+    }
+  }
+
+  if (uniqueIds.length < 2) {
+    throw new Error('combineLetters requires at least 2 unique letter IDs');
+  }
+
+  const nextLib = cloneLibrary(lib);
+  const baseSkeleton = findSkeletonOrThrow(nextLib, baseSkeletonId);
+  const baseVariantIds = new Set(baseSkeleton.variants.map((v) => v.id));
+
+  for (const id of uniqueIds) {
+    const found = nextLib.letters.find((l) => l.id === id);
+    if (!found) {
+      throw new Error(`Unknown letter ID: "${id}"`);
+    }
+  }
+
+  for (const letter of nextLib.letters) {
+    if (!seen.has(letter.id)) {
+      continue;
+    }
+    letter.skeletonId = baseSkeletonId;
+    if (letter.defaultVariantId !== undefined && !baseVariantIds.has(letter.defaultVariantId)) {
+      delete letter.defaultVariantId;
+    }
+  }
+
+  const referencedSkeletonIds = new Set(nextLib.letters.map((l) => l.skeletonId));
+  nextLib.skeletons = nextLib.skeletons.filter((s) => referencedSkeletonIds.has(s.id));
+
+  return nextLib;
+}
+
+export function uncombineLetter(lib: GlyphLibrary, letterId: string): GlyphLibrary {
+  const nextLib = cloneLibrary(lib);
+  const letter = nextLib.letters.find((l) => l.id === letterId);
+  if (!letter) {
+    throw new Error(`Unknown letter ID: "${letterId}"`);
+  }
+
+  const source = findSkeletonOrThrow(nextLib, letter.skeletonId);
+  if (getLettersForSkeleton(nextLib, letter.skeletonId).length <= 1) {
+    throw new Error('Letter is already using an unshared skeleton');
+  }
+
+  const forkedId = makeUniqueSkeletonId(nextLib, `${letter.id}-base`);
+  const forkedSkeleton = cloneSkeleton(source);
+  forkedSkeleton.id = forkedId;
+  forkedSkeleton.name = `${letter.label} (forked from ${source.name})`;
+
+  nextLib.skeletons.push(forkedSkeleton);
+  letter.skeletonId = forkedId;
+
+  return nextLib;
+}
+
+export function addVariant(
+  lib: GlyphLibrary,
+  skeletonId: string,
+  name: string,
+  cloneFromVariantId?: string,
+): GlyphLibrary {
+  const trimmedName = name.trim();
+  if (!trimmedName) {
+    throw new Error('Variant name cannot be empty');
+  }
+
+  const nextLib = cloneLibrary(lib);
+  const skeleton = findSkeletonOrThrow(nextLib, skeletonId);
+  const existingIds = new Set(skeleton.variants.map((v) => v.id));
+  const newId = makeUniqueId(existingIds, trimmedName, 'variant');
+
+  let newVariant: SkeletonVariant;
+  if (cloneFromVariantId !== undefined) {
+    const source = findVariantOrThrow(skeleton, cloneFromVariantId);
+    newVariant = cloneVariant(source);
+    newVariant.id = newId;
+    newVariant.name = trimmedName;
+  } else {
+    newVariant = {
+      id: newId,
+      name: trimmedName,
+      cells: {},
+    };
+  }
+
+  skeleton.variants.push(newVariant);
+  return nextLib;
+}
+
+export function duplicateVariant(
+  lib: GlyphLibrary,
+  skeletonId: string,
+  variantId: string,
+  newName?: string,
+): GlyphLibrary {
+  const nextLib = cloneLibrary(lib);
+  const skeleton = findSkeletonOrThrow(nextLib, skeletonId);
+  const source = findVariantOrThrow(skeleton, variantId);
+
+  const targetName = newName !== undefined ? newName.trim() : `${source.name} Copy`;
+  if (!targetName) {
+    throw new Error('Variant name cannot be empty');
+  }
+
+  const existingIds = new Set(skeleton.variants.map((v) => v.id));
+  const newId = makeUniqueId(
+    existingIds,
+    newName !== undefined ? targetName : `${source.id}-copy`,
+    'variant-copy',
+  );
+
+  const copy = cloneVariant(source);
+  copy.id = newId;
+  copy.name = targetName;
+  skeleton.variants.push(copy);
+
+  return nextLib;
+}
+
+export function renameVariant(
+  lib: GlyphLibrary,
+  skeletonId: string,
+  variantId: string,
+  newName: string,
+): GlyphLibrary {
+  const trimmedName = newName.trim();
+  if (!trimmedName) {
+    throw new Error('Variant name cannot be empty');
+  }
+
+  const nextLib = cloneLibrary(lib);
+  const skeleton = findSkeletonOrThrow(nextLib, skeletonId);
+  const variant = findVariantOrThrow(skeleton, variantId);
+  variant.name = trimmedName;
+
+  return nextLib;
+}
+
+export function reorderVariants(
+  lib: GlyphLibrary,
+  skeletonId: string,
+  orderedVariantIds: string[],
+): GlyphLibrary {
+  const nextLib = cloneLibrary(lib);
+  const skeleton = findSkeletonOrThrow(nextLib, skeletonId);
+
+  if (orderedVariantIds.length !== skeleton.variants.length) {
+    throw new Error('orderedVariantIds must be an exact permutation of current variants');
+  }
+
+  const byId = new Map(skeleton.variants.map((v) => [v.id, v]));
+  const seen = new Set<string>();
+  const reordered: SkeletonVariant[] = [];
+
+  for (const id of orderedVariantIds) {
+    if (seen.has(id)) {
+      throw new Error(`Duplicate variant ID in reorderVariants: "${id}"`);
+    }
+    const variant = byId.get(id);
+    if (!variant) {
+      throw new Error(`Unknown variant ID in reorderVariants: "${id}"`);
+    }
+    seen.add(id);
+    reordered.push(variant);
+  }
+
+  skeleton.variants = reordered;
+  return nextLib;
+}
+
+export function deleteVariant(
+  lib: GlyphLibrary,
+  skeletonId: string,
+  variantId: string,
+): GlyphLibrary {
+  const nextLib = cloneLibrary(lib);
+  const skeleton = findSkeletonOrThrow(nextLib, skeletonId);
+  findVariantOrThrow(skeleton, variantId);
+
+  if (skeleton.variants.length <= 1) {
+    throw new Error('Cannot delete the last remaining variant');
+  }
+
+  skeleton.variants = skeleton.variants.filter((v) => v.id !== variantId);
+
+  for (const letter of nextLib.letters) {
+    if (letter.skeletonId !== skeletonId) {
+      continue;
+    }
+    if (letter.defaultVariantId === variantId) {
+      delete letter.defaultVariantId;
+    }
+    if (letter.dotOffsetsByVariant && variantId in letter.dotOffsetsByVariant) {
+      delete letter.dotOffsetsByVariant[variantId];
+      if (Object.keys(letter.dotOffsetsByVariant).length === 0) {
+        delete letter.dotOffsetsByVariant;
+      }
+    }
+  }
+
+  return nextLib;
+}
+
+export function toggleVariantFlag(
+  lib: GlyphLibrary,
+  skeletonId: string,
+  variantId: string,
+  flagged?: boolean,
+  flagNote?: string,
+): GlyphLibrary {
+  const nextLib = cloneLibrary(lib);
+  const skeleton = findSkeletonOrThrow(nextLib, skeletonId);
+  const variant = findVariantOrThrow(skeleton, variantId);
+
+  variant.flagged = flagged !== undefined ? flagged : !Boolean(variant.flagged);
+  if (flagNote !== undefined) {
+    variant.flagNote = flagNote;
+  }
+
+  return nextLib;
+}

@@ -1,0 +1,276 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kufic-chakobsa.local/schema/glyph-library.schema.json",
+  "title": "Kufic-Inspired Chakobsa Glyph Library",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "gridConfig",
+    "skeletons",
+    "letters",
+    "modifiers",
+    "phrases"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0.0"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "gridConfig": {
+      "type": "object",
+      "required": [
+        "rows",
+        "defaultCols",
+        "railRowOffsetFromBottom",
+        "defaultGapCols"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "rows": {
+          "type": "integer",
+          "enum": [5, 7, 9, 11]
+        },
+        "defaultCols": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 16
+        },
+        "railRowOffsetFromBottom": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4
+        },
+        "defaultGapCols": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
+        }
+      }
+    },
+    "skeletons": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/SkeletonSet"
+      }
+    },
+    "letters": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/LetterEntry"
+      }
+    },
+    "modifiers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ModifierPreset"
+      }
+    },
+    "phrases": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/PhrasePreset"
+      }
+    }
+  },
+  "$defs": {
+    "CellShape": {
+      "type": "string",
+      "enum": ["full", "tl", "tr", "br", "bl"]
+    },
+    "CellMap": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[0-9]+,[0-9]+$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/CellShape"
+      }
+    },
+    "SkeletonVariant": {
+      "type": "object",
+      "required": ["id", "name", "cells"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cols": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 16
+        },
+        "cells": {
+          "$ref": "#/$defs/CellMap"
+        },
+        "railCells": {
+          "$ref": "#/$defs/CellMap"
+        },
+        "highlightCells": {
+          "$ref": "#/$defs/CellMap"
+        },
+        "flagged": {
+          "type": "boolean"
+        },
+        "flagNote": {
+          "type": "string"
+        }
+      }
+    },
+    "SkeletonSet": {
+      "type": "object",
+      "required": ["id", "name", "kind", "variants"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["consonant", "anchor"]
+        },
+        "rows": {
+          "type": "integer",
+          "enum": [5, 7, 9, 11]
+        },
+        "defaultCols": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 16
+        },
+        "variants": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/SkeletonVariant"
+          }
+        }
+      }
+    },
+    "DotOffset": {
+      "type": "object",
+      "required": ["dRow", "dCol"],
+      "additionalProperties": false,
+      "properties": {
+        "dRow": {
+          "type": "integer",
+          "minimum": -16,
+          "maximum": 16
+        },
+        "dCol": {
+          "type": "integer",
+          "minimum": -16,
+          "maximum": 16
+        }
+      }
+    },
+    "LetterEntry": {
+      "type": "object",
+      "required": ["id", "label", "baseLabel", "skeletonId", "dots"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_']+$"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "baseLabel": {
+          "type": "string",
+          "minLength": 1
+        },
+        "skeletonId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "dots": {
+          "$ref": "#/$defs/CellMap"
+        },
+        "dotOffsetsByVariant": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/DotOffset"
+          }
+        },
+        "defaultVariantId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        }
+      }
+    },
+    "ModifierPreset": {
+      "type": "object",
+      "required": ["id", "tokenKey", "label", "category", "cells"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "tokenKey": {
+          "type": "string",
+          "minLength": 1
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "category": {
+          "type": "string",
+          "enum": ["vowel", "final", "geminate"]
+        },
+        "cells": {
+          "$ref": "#/$defs/CellMap"
+        },
+        "widthDelta": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8
+        },
+        "flagged": {
+          "type": "boolean"
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    },
+    "PhrasePreset": {
+      "type": "object",
+      "required": ["id", "name", "notation"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "notation": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}
