@@ -439,7 +439,7 @@ export class Store {
         showGuides: true,
         showHighlights: true,
       },
-      activePhraseNotation: 'E l:i s+n:i dh#',
+      activePhraseNotation: 'y:ai l:i s+n:i dh#',
     };
   }
 
@@ -453,7 +453,23 @@ export class Store {
           const parsed: unknown = JSON.parse(raw);
           const validated = validateLibrary(parsed);
           if (validated.ok) {
-            return validated.library;
+            const loaded = validated.library;
+            const eLis = loaded.phrases.find((p) => p.id === 'e-lisnidh');
+            if (eLis && eLis.notation === 'E l:i s+n:i dh#') {
+              eLis.notation = 'y:ai l:i s+n:i dh#';
+              eLis.notes =
+                'Dune: Part 3 War Chant repeating border motif (vocative E spelled etymologically as yai)';
+            }
+            if (!loaded.phrases.some((p) => p.id === 'wa-nwa')) {
+              loaded.phrases.push({
+                id: 'wa-nwa',
+                name: 'wa (spelled nwa)',
+                notation: 'n:ua',
+                notes:
+                  'Preposition wa ("in front of / before"), spelled etymologically as n + ua/wa',
+              });
+            }
+            return loaded;
           }
         }
       } catch {

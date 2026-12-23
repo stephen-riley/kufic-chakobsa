@@ -34,14 +34,14 @@ describe('composition engine', () => {
 
   it('places 0-gap conjuncts and inter-cluster railBridges in composeLinearPhrase', () => {
     const lib = createSeedLibrary();
-    const clusters = parsePhrase('E l:i s+n:i dh#');
+    const clusters = parsePhrase('y:ai l:i s+n:i dh#');
 
     const gap1 = composeLinearPhrase(lib, clusters, { ...baseOpts, interGlyphGap: 1 });
     expect(gap1.placed).toHaveLength(5);
 
-    const [pE, pL, pS, pN, pDh] = gap1.placed;
-    expect(pE!.xCol).toBe(0);
-    expect(pL!.xCol).toBe(pE!.xCol + pE!.tile.cols + 1);
+    const [pYai, pL, pS, pN, pDh] = gap1.placed;
+    expect(pYai!.xCol).toBe(0);
+    expect(pL!.xCol).toBe(pYai!.xCol + pYai!.tile.cols + 1);
     expect(pS!.xCol).toBe(pL!.xCol + pL!.tile.cols + 1);
     // 0-gap inside s+n:i conjunct
     expect(pN!.xCol).toBe(pS!.xCol + pS!.tile.cols);
@@ -50,17 +50,17 @@ describe('composition engine', () => {
 
     // Rail bridges fill the 1-column gaps at railRow = 5
     expect(gap1.railBridges).toEqual({
-      [`5,${pE!.tile.cols}`]: 'full',
+      [`5,${pYai!.tile.cols}`]: 'full',
       [`5,${pL!.xCol + pL!.tile.cols}`]: 'full',
       [`5,${pN!.xCol + pN!.tile.cols}`]: 'full',
     });
 
     const gap2 = composeLinearPhrase(lib, clusters, { ...baseOpts, interGlyphGap: 2 });
-    expect(gap2.placed[1]!.xCol).toBe(pE!.tile.cols + 2);
+    expect(gap2.placed[1]!.xCol).toBe(pYai!.tile.cols + 2);
     expect(Object.keys(gap2.railBridges)).toHaveLength(6);
 
     const gap0 = composeLinearPhrase(lib, clusters, { ...baseOpts, interGlyphGap: 0 });
-    expect(gap0.placed[1]!.xCol).toBe(pE!.tile.cols);
+    expect(gap0.placed[1]!.xCol).toBe(pYai!.tile.cols);
     expect(gap0.railBridges).toEqual({});
 
     const railHidden = composeLinearPhrase(lib, clusters, {
@@ -240,7 +240,7 @@ describe('composition engine', () => {
 
   it('builds 4-side frame geometry, corner rail stubs, bottomUpright toggle, and centerPanel', () => {
     const lib = createSeedLibrary();
-    const clusters = parsePhrase('E l:i s+n:i dh#');
+    const clusters = parsePhrase('y:ai l:i s+n:i dh#');
 
     const frameRot180 = composeFrameLayout(lib, clusters, {
       renderOptions: baseOpts,

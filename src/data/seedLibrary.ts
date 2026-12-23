@@ -780,9 +780,9 @@ export const seedLibrary: GlyphLibrary = {
       label: 'Vowel ai',
       category: 'vowel',
       cells: {
-        '2,5': 'full',
-        '6,3': 'full',
-        '6,4': 'tl',
+        '0,4': 'full',
+        '6,1': 'full',
+        '6,2': 'tl',
       },
     },
     {
@@ -985,8 +985,14 @@ export const seedLibrary: GlyphLibrary = {
     {
       id: 'e-lisnidh',
       name: 'E Lisnidh',
-      notation: 'E l:i s+n:i dh#',
-      notes: 'Dune: Part 3 War Chant repeating border motif',
+      notation: 'y:ai l:i s+n:i dh#',
+      notes: 'Dune: Part 3 War Chant repeating border motif (vocative E spelled etymologically as yai)',
+    },
+    {
+      id: 'wa-nwa',
+      name: 'wa (spelled nwa)',
+      notation: 'n:ua',
+      notes: 'Preposition wa ("in front of / before"), spelled etymologically as n + ua/wa',
     },
     {
       id: 'bs-bsh',

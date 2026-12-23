@@ -10,6 +10,8 @@ describe('phrase parser & serializer', () => {
 
   it('round-trips canonical Chakobsa phrases', () => {
     const canonicalPhrases = [
+      'y:ai l:i s+n:i dh#',
+      'n:ua',
       'E l:i s+n:i dh#',
       'b!+s b!+sh',
       'ch:a h:a j:a',
@@ -23,10 +25,10 @@ describe('phrase parser & serializer', () => {
     }
   });
 
-  it('parses structural details of E l:i s+n:i dh#', () => {
-    const clusters = parsePhrase('  E   l:i  s+n:i   dh#  ');
+  it('parses structural details of y:ai l:i s+n:i dh#', () => {
+    const clusters = parsePhrase('  y:ai   l:i  s+n:i   dh#  ');
     expect(clusters).toEqual([
-      { tokens: [{ letterId: 'E', modifiers: [] }] },
+      { tokens: [{ letterId: 'y', modifiers: ['ai'] }] },
       { tokens: [{ letterId: 'l', modifiers: ['i'] }] },
       {
         tokens: [

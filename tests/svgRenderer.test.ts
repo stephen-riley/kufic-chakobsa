@@ -38,7 +38,7 @@ describe('SVG renderer', () => {
     const tile = composeLetterTile(lib, { letterId: 'j', modifiers: [] }, defaultOpts);
     assertRootSvgAttrs(renderTileSvg(tile, defaultOpts), tile.cols * 20, tile.rows * 20);
 
-    const layout = composeLinearPhrase(lib, parsePhrase('E l:i s+n:i dh#'), defaultOpts);
+    const layout = composeLinearPhrase(lib, parsePhrase('y:ai l:i s+n:i dh#'), defaultOpts);
     assertRootSvgAttrs(
       renderLinearSvg(layout, defaultOpts),
       layout.totalCols * 20,
