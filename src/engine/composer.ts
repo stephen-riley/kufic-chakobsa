@@ -188,7 +188,7 @@ export function composeLetterTile(
     }
   }
 
-  return {
+  const tile: ComposedTile = {
     rows,
     cols,
     railRow,
@@ -205,6 +205,74 @@ export function composeLetterTile(
       dots: dotsLayer,
       modifiers: modifiersLayer,
       highlights: highlightsLayer,
+    },
+  };
+
+  return options.proportional ? trimTileProportionally(tile, options) : tile;
+}
+
+function shiftCellMapCols(
+  source: CellMap,
+  dx: number,
+  rows: number,
+  cols: number,
+): CellMap {
+  const out: CellMap = {};
+  for (const [key, shape] of Object.entries(source)) {
+    const parsed = parseCellKey(key);
+    if (!parsed) {
+      continue;
+    }
+    const targetCol = parsed.col + dx;
+    if (inBounds(parsed.row, targetCol, rows, cols)) {
+      out[cellKey(parsed.row, targetCol)] = shape;
+    }
+  }
+  return out;
+}
+
+export function trimTileProportionally(
+  tile: ComposedTile,
+  options: RenderOptions,
+): ComposedTile {
+  let minCol = Number.POSITIVE_INFINITY;
+  let maxCol = -1;
+
+  for (const map of [tile.layers.skeleton, tile.layers.dots, tile.layers.modifiers]) {
+    for (const key of Object.keys(map)) {
+      const parsed = parseCellKey(key);
+      if (!parsed) continue;
+      if (parsed.col < minCol) minCol = parsed.col;
+      if (parsed.col > maxCol) maxCol = parsed.col;
+    }
+  }
+
+  if (maxCol < minCol) {
+    minCol = 0;
+    maxCol = 0;
+  }
+
+  const trimmedCols = Math.max(1, maxCol - minCol + 1);
+  const dx = -minCol;
+
+  let railLayer: CellMap = {};
+  if (options.railMode === 'hidden') {
+    railLayer = {};
+  } else if (options.railMode === 'overlay' || tile.variant.railCells === undefined) {
+    fillRowSpan(railLayer, tile.railRow, 0, trimmedCols - 1, tile.rows, trimmedCols);
+  } else {
+    railLayer = shiftCellMapCols(tile.layers.rail, dx, tile.rows, trimmedCols);
+  }
+
+  return {
+    ...tile,
+    cols: trimmedCols,
+    layers: {
+      rail: railLayer,
+      skeleton: shiftCellMapCols(tile.layers.skeleton, dx, tile.rows, trimmedCols),
+      dots: shiftCellMapCols(tile.layers.dots, dx, tile.rows, trimmedCols),
+      modifiers: shiftCellMapCols(tile.layers.modifiers, dx, tile.rows, trimmedCols),
+      highlights: shiftCellMapCols(tile.layers.highlights, dx, tile.rows, trimmedCols),
     },
   };
 }
@@ -273,6 +341,10 @@ export function composeLinearPhrase(
   let xCol = 0;
   let placedClusterCount = 0;
 
+  const vowelKeys = new Set(
+    lib.modifiers.filter((m) => m.category === 'vowel').map((m) => m.tokenKey),
+  );
+
   for (let clusterIndex = 0; clusterIndex < clusters.length; clusterIndex += 1) {
     const cluster = clusters[clusterIndex]!;
     if (cluster.tokens.length === 0) {
@@ -284,9 +356,18 @@ export function composeLinearPhrase(
       xCol += gap;
     }
 
+    const lastIdx = cluster.tokens.length - 1;
     for (let tokenIndex = 0; tokenIndex < cluster.tokens.length; tokenIndex += 1) {
-      const token = cluster.tokens[tokenIndex]!;
-      const tile = composeLetterTile(lib, token, options);
+      const rawToken = cluster.tokens[tokenIndex]!;
+      // In a conjunct cluster, vowel modifiers apply only to the last consonant letter
+      const effectiveToken: PhraseToken =
+        tokenIndex < lastIdx
+          ? {
+              ...rawToken,
+              modifiers: rawToken.modifiers.filter((m) => !vowelKeys.has(m)),
+            }
+          : rawToken;
+      const tile = composeLetterTile(lib, effectiveToken, options);
       rawPlaced.push({
         tile,
         xCol,

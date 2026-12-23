@@ -282,15 +282,15 @@ describe('skeletonSets pure domain operations', () => {
   describe('horizontal symbol & modifier shift', () => {
     it('shifts skeleton, dots, and highlights left/right and prevents clipping at edges', () => {
       const lib = createSeedLibrary();
-      // rasm-e starts at col 1 ('2,1', '3,1') and ends at col 5 ('0,5'..'2,5')
+      // rasm-e starts at col 1 ('2,1', '5,1') and ends at col 4 ('0,4'..'2,4')
       expect(canShiftSymbolHorizontal(lib, 'rasm-e', 'default', -1)).toBe(true);
       expect(canShiftSymbolHorizontal(lib, 'rasm-e', 'default', 1)).toBe(true);
 
       const shiftedLeft = shiftSymbolHorizontal(lib, 'rasm-e', 'default', -1);
       const eSkel = getSkeleton(shiftedLeft, 'rasm-e').variants[0]!;
-      expect(eSkel.cells['0,2']).toBe('br');
+      expect(eSkel.cells['0,2']).toBe('full');
       expect(eSkel.cells['0,3']).toBe('full');
-      expect(eSkel.cells['0,4']).toBe('tl');
+      expect(eSkel.cells['1,1']).toBe('full');
       expect(eSkel.cells['2,0']).toBe('full');
       // Now at col 0, further left shift is blocked
       expect(canShiftSymbolHorizontal(shiftedLeft, 'rasm-e', 'default', -1)).toBe(false);

@@ -318,7 +318,7 @@ function renderLinearInnerGroups(layout: LinearLayout, options: RenderOptions): 
   const groups: string[] = [];
 
   if (!clean && options.showGuides) {
-    const tickCols = layout.placed.map((p) => p.xCol);
+    const tickCols = options.proportional ? [] : layout.placed.map((p) => p.xCol);
     groups.push(
       renderGridGuides(
         layout.rows,

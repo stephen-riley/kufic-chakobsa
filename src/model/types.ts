@@ -106,6 +106,7 @@ export interface RenderOptions {
   railMode: RailDisplayMode;
   railSameColor?: boolean;
   darkMode?: boolean;
+  proportional?: boolean;
   interGlyphGap: 0 | 1 | 2;
   showCaBase?: boolean;
   showGuides?: boolean;

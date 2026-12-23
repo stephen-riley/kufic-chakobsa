@@ -54,6 +54,7 @@ export class PhraseComposerView {
   private onStatus?: (msg: string) => void;
 
   private mode: ComposerMode = 'linear';
+  private proportional = true;
   private horizontalRepeats = 2;
   private verticalRepeats = 2;
   private bottomUpright = false;
@@ -87,6 +88,7 @@ export class PhraseComposerView {
   private readonly guidesCb: HTMLInputElement;
   private readonly highlightsCb: HTMLInputElement;
   private readonly blackRailCb: HTMLInputElement;
+  private readonly proportionalCb: HTMLInputElement;
 
   constructor(container: HTMLElement, store: Store, onStatus?: (msg: string) => void) {
     this.container = container;
@@ -199,7 +201,17 @@ export class PhraseComposerView {
       if (next.length === 0) {
         next.push({ tokens: [{ letterId: id, modifiers: [] }] });
       } else {
-        next[next.length - 1]!.tokens.push({ letterId: id, modifiers: [] });
+        const lastCluster = next[next.length - 1]!;
+        const vowelKeys = new Set(
+          this.store
+            .getState()
+            .library.modifiers.filter((m) => m.category === 'vowel')
+            .map((m) => m.tokenKey),
+        );
+        for (const tok of lastCluster.tokens) {
+          tok.modifiers = tok.modifiers.filter((m) => !vowelKeys.has(m));
+        }
+        lastCluster.tokens.push({ letterId: id, modifiers: [] });
       }
       this.commitClusters(next);
     });
@@ -391,7 +403,20 @@ export class PhraseComposerView {
     });
     blackRailLbl.append(this.blackRailCb, document.createTextNode('Rail = Ink'));
 
-    sharedGroup.append(gapField, dotsField, railField, guidesLbl, hlLbl, blackRailLbl);
+    const propLbl = document.createElement('label');
+    propLbl.className = 'checkbox-label';
+    propLbl.title =
+      'Trim empty leading/trailing columns per glyph so each letter + modifiers takes only necessary horizontal space';
+    this.proportionalCb = document.createElement('input');
+    this.proportionalCb.type = 'checkbox';
+    this.proportionalCb.checked = this.proportional;
+    this.proportionalCb.addEventListener('change', () => {
+      this.proportional = this.proportionalCb.checked;
+      this.renderPreviewOnly();
+    });
+    propLbl.append(this.proportionalCb, document.createTextNode('Proportional'));
+
+    sharedGroup.append(gapField, dotsField, railField, guidesLbl, hlLbl, blackRailLbl, propLbl);
     sharedBar.appendChild(sharedGroup);
     lBody.appendChild(sharedBar);
 
@@ -513,6 +538,7 @@ export class PhraseComposerView {
     // CRITICAL RULE: showCaBase MUST ALWAYS be false in PhraseComposerView
     return {
       ...base,
+      proportional: this.proportional,
       ...overrides,
       showCaBase: false,
     };
@@ -582,6 +608,7 @@ export class PhraseComposerView {
     this.guidesCb.checked = state.renderOptions.showGuides !== false;
     this.highlightsCb.checked = state.renderOptions.showHighlights !== false;
     this.blackRailCb.checked = Boolean(state.renderOptions.railSameColor);
+    this.proportionalCb.checked = this.proportional;
 
     this.evaluateAndRefresh();
   }
@@ -690,15 +717,21 @@ export class PhraseComposerView {
           this.commitClusters(next);
         });
 
-        // Vowel modifier select
+        // Vowel modifier select (only applicable on the last consonant of a conjunct cluster)
+        const isLastInCluster = ti === cluster.tokens.length - 1;
         const vowelSelect = document.createElement('select');
         vowelSelect.className = 'select';
         vowelSelect.setAttribute('aria-label', `Vowel for ${token.letterId}`);
+        vowelSelect.disabled = !isLastInCluster;
+        if (!isLastInCluster) {
+          vowelSelect.title = 'Vowel modifiers apply only on the last letter of a conjunct';
+        }
         const noVowel = document.createElement('option');
         noVowel.value = '';
-        noVowel.textContent = ':none';
-        const currentVowel =
-          token.modifiers.find((m) => vowelMods.some((vm) => vm.tokenKey === m)) ?? '';
+        noVowel.textContent = isLastInCluster ? ':none' : '(conjunct)';
+        const currentVowel = isLastInCluster
+          ? (token.modifiers.find((m) => vowelMods.some((vm) => vm.tokenKey === m)) ?? '')
+          : '';
         noVowel.selected = currentVowel === '';
         vowelSelect.appendChild(noVowel);
         for (const vm of vowelMods) {
@@ -828,6 +861,12 @@ export class PhraseComposerView {
             } else if (hasNextCluster) {
               const cur = next[ci]!;
               const following = next[ci + 1]!;
+              // Vowel modifiers apply only to the last letter of a conjunct
+              for (const tok of cur.tokens) {
+                tok.modifiers = tok.modifiers.filter(
+                  (m) => !vowelMods.some((vm) => vm.tokenKey === m),
+                );
+              }
               cur.tokens.push(...following.tokens);
               next.splice(ci + 1, 1);
             }

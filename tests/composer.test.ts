@@ -419,4 +419,62 @@ describe('Gate 2 regression checks', () => {
       '7,9': 'full',
     });
   });
+
+  it('trims tiles proportionally while preserving 1-col glyph gap and 0-col conjunct abutment', () => {
+    const lib = createSeedLibrary();
+    const propOpts: RenderOptions = { ...baseOpts, proportional: true, interGlyphGap: 1 };
+
+    // l occupies cols 1..5 -> trims to 5 cols (0..4)
+    const lTile = composeLetterTile(lib, { letterId: 'l', modifiers: ['i'] }, propOpts);
+    expect(lTile.cols).toBe(5);
+    expect(lTile.layers.skeleton['1,0']).toBe('full');
+    expect(lTile.layers.skeleton['1,3']).toBe('full');
+    expect(lTile.layers.rail['5,0']).toBe('full');
+    expect(lTile.layers.rail['5,4']).toBe('full');
+
+    // t^3:a has ^3 in col 0 and t in cols 1..5 -> trims to 6 cols (0..5)
+    const tGemTile = composeLetterTile(
+      lib,
+      { letterId: 't', geminate: 3, modifiers: ['a'] },
+      propOpts,
+    );
+    expect(tGemTile.cols).toBe(6);
+    expect(tGemTile.layers.modifiers['0,0']).toBe('full');
+
+    // y:ai l:i s+n:i dh# with proportional=true
+    const layout = composeLinearPhrase(lib, parsePhrase('y:ai l:i s+n:i dh#'), propOpts);
+    const [pYai, pL, pS, pN, pDh] = layout.placed;
+    expect(pYai!.tile.cols).toBe(5); // y (1..5) + ai (0,4 / 6,1..2)
+    expect(pL!.tile.cols).toBe(5); // l (1..5)
+    expect(pS!.tile.cols).toBe(6); // s (1..6)
+    expect(pN!.tile.cols).toBe(5); // n (1..5) + i (6,4..5)
+    expect(pDh!.tile.cols).toBe(6); // dh (1..5) + # (6,5..6 / 4,6)
+
+    // 1-col gap between separate glyphs, 0-col gap inside s+n:i
+    expect(pL!.xCol).toBe(pYai!.xCol + pYai!.tile.cols + 1);
+    expect(pS!.xCol).toBe(pL!.xCol + pL!.tile.cols + 1);
+    expect(pN!.xCol).toBe(pS!.xCol + pS!.tile.cols);
+    expect(pDh!.xCol).toBe(pN!.xCol + pN!.tile.cols + 1);
+  });
+
+  it('applies vowel modifiers only on the last consonant of a conjunct cluster', () => {
+    const lib = createSeedLibrary();
+    const layout = composeLinearPhrase(lib, parsePhrase('t^3:e+n:i b!+s:a'), {
+      ...baseOpts,
+      proportional: true,
+    });
+    const [pT, pN, pB, pS] = layout.placed;
+
+    // Non-last token t^3:e keeps ^3 geminate, strips :e vowel
+    expect(pT!.tile.layers.modifiers['0,0']).toBe('full'); // ^3 kept
+    expect(pT!.tile.layers.modifiers['6,1']).toBeUndefined(); // :e stripped
+    expect(pT!.tile.layers.modifiers['6,2']).toBeUndefined();
+
+    // Last conjunct token n:i keeps :i vowel
+    expect(pN!.tile.layers.modifiers['6,3']).toBe('full'); // i at col 4 shifted by -1 -> col 3
+
+    // b!+s:a keeps ! dropDot on b
+    expect(pB!.tile.layers.dots).toEqual({});
+    expect(pS!.tile.token.modifiers).toEqual(['a']);
+  });
 });
