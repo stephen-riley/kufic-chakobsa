@@ -6,7 +6,6 @@ import type {
   FrameOptions,
   GlyphLibrary,
   PhraseToken,
-  RailDisplayMode,
   RenderOptions,
 } from '../model/types';
 import { downloadSvg, exportPng } from '../render/exporters';
@@ -84,10 +83,10 @@ export class PhraseComposerView {
   // Controls inside linear/frame panels that sync with store
   private readonly gapSelect: HTMLSelectElement;
   private readonly dotsSelect: HTMLSelectElement;
-  private readonly railSelect: HTMLSelectElement;
+  private readonly showChainCb: HTMLInputElement;
   private readonly guidesCb: HTMLInputElement;
   private readonly highlightsCb: HTMLInputElement;
-  private readonly blackRailCb: HTMLInputElement;
+  private readonly chainSameColorCb: HTMLInputElement;
   private readonly proportionalCb: HTMLInputElement;
 
   constructor(container: HTMLElement, store: Store, onStatus?: (msg: string) => void) {
@@ -308,24 +307,24 @@ export class PhraseComposerView {
     sharedGroup.className = 'tool-group';
     sharedGroup.style.gap = '10px';
 
-    // Gap select (used in linear strip & frame strips)
+    // Chain length / gap select (used in linear strip & frame strips)
     const gapField = document.createElement('div');
     gapField.className = 'inline-field';
     const gapLbl = document.createElement('label');
     gapLbl.htmlFor = 'composer-gap-select';
-    gapLbl.textContent = 'Cluster Gap';
+    gapLbl.textContent = 'Chain Length';
     this.gapSelect = document.createElement('select');
     this.gapSelect.id = 'composer-gap-select';
     this.gapSelect.className = 'select';
-    for (const g of [0, 1, 2] as const) {
+    for (const g of [0, 1, 2, 3] as const) {
       const opt = document.createElement('option');
       opt.value = String(g);
-      opt.textContent = `${g} col`;
+      opt.textContent = `${g} px`;
       this.gapSelect.appendChild(opt);
     }
     this.gapSelect.addEventListener('change', () => {
       this.store.updateRenderOptions({
-        interGlyphGap: Number(this.gapSelect.value) as 0 | 1 | 2,
+        interGlyphGap: Number(this.gapSelect.value) as 0 | 1 | 2 | 3,
       });
     });
     gapField.append(gapLbl, this.gapSelect);
@@ -352,27 +351,16 @@ export class PhraseComposerView {
     });
     dotsField.append(dotsLbl, this.dotsSelect);
 
-    // Rail select
-    const railField = document.createElement('div');
-    railField.className = 'inline-field';
-    const railLbl = document.createElement('label');
-    railLbl.htmlFor = 'composer-rail-select';
-    railLbl.textContent = 'Rail';
-    this.railSelect = document.createElement('select');
-    this.railSelect.id = 'composer-rail-select';
-    this.railSelect.className = 'select';
-    for (const m of ['overlay', 'baked', 'hidden'] as RailDisplayMode[]) {
-      const opt = document.createElement('option');
-      opt.value = m;
-      opt.textContent = m.charAt(0).toUpperCase() + m.slice(1);
-      this.railSelect.appendChild(opt);
-    }
-    this.railSelect.addEventListener('change', () => {
-      this.store.updateRenderOptions({
-        railMode: this.railSelect.value as RailDisplayMode,
-      });
+    const showChainLbl = document.createElement('label');
+    showChainLbl.className = 'checkbox-label';
+    showChainLbl.title =
+      'Connect adjacent cluster edges on the center row with chain links (and link Frame corners)';
+    this.showChainCb = document.createElement('input');
+    this.showChainCb.type = 'checkbox';
+    this.showChainCb.addEventListener('change', () => {
+      this.store.updateRenderOptions({ showChain: this.showChainCb.checked });
     });
-    railField.append(railLbl, this.railSelect);
+    showChainLbl.append(this.showChainCb, document.createTextNode('Show Chain'));
 
     const guidesLbl = document.createElement('label');
     guidesLbl.className = 'checkbox-label';
@@ -392,16 +380,16 @@ export class PhraseComposerView {
     });
     hlLbl.append(this.highlightsCb, document.createTextNode('Highlights'));
 
-    const blackRailLbl = document.createElement('label');
-    blackRailLbl.className = 'checkbox-label';
-    blackRailLbl.title =
-      'Render the connector rail in the same ink color as glyph pixels (always #000000 in clean exports)';
-    this.blackRailCb = document.createElement('input');
-    this.blackRailCb.type = 'checkbox';
-    this.blackRailCb.addEventListener('change', () => {
-      this.store.updateRenderOptions({ railSameColor: this.blackRailCb.checked });
+    const chainSameColorLbl = document.createElement('label');
+    chainSameColorLbl.className = 'checkbox-label';
+    chainSameColorLbl.title =
+      'Render chain links in the same ink color as glyph pixels (always #000000 in clean exports)';
+    this.chainSameColorCb = document.createElement('input');
+    this.chainSameColorCb.type = 'checkbox';
+    this.chainSameColorCb.addEventListener('change', () => {
+      this.store.updateRenderOptions({ chainSameColor: this.chainSameColorCb.checked });
     });
-    blackRailLbl.append(this.blackRailCb, document.createTextNode('Rail = Ink'));
+    chainSameColorLbl.append(this.chainSameColorCb, document.createTextNode('Chain = Ink'));
 
     const propLbl = document.createElement('label');
     propLbl.className = 'checkbox-label';
@@ -416,14 +404,22 @@ export class PhraseComposerView {
     });
     propLbl.append(this.proportionalCb, document.createTextNode('Proportional'));
 
-    sharedGroup.append(gapField, dotsField, railField, guidesLbl, hlLbl, blackRailLbl, propLbl);
+    sharedGroup.append(
+      gapField,
+      dotsField,
+      showChainLbl,
+      chainSameColorLbl,
+      guidesLbl,
+      hlLbl,
+      propLbl,
+    );
     sharedBar.appendChild(sharedGroup);
     lBody.appendChild(sharedBar);
 
     this.linearControlsEl = document.createElement('div');
     this.linearControlsEl.className = 'info-banner';
     this.linearControlsEl.textContent =
-      'Linear Strip mode: 0-gap (+) joins inside clusters; Cluster Gap separates words/clusters with rail bridges.';
+      'Linear Strip mode: 0-gap (+) joins inside clusters; center-row Chain links (1–3 px) connect adjacent cluster edges.';
     lBody.appendChild(this.linearControlsEl);
 
     this.frameControlsEl = this.buildFrameControls();
@@ -604,10 +600,10 @@ export class PhraseComposerView {
 
     this.gapSelect.value = String(state.renderOptions.interGlyphGap);
     this.dotsSelect.value = state.renderOptions.dotMode;
-    this.railSelect.value = state.renderOptions.railMode;
+    this.showChainCb.checked = state.renderOptions.showChain !== false;
     this.guidesCb.checked = state.renderOptions.showGuides !== false;
     this.highlightsCb.checked = state.renderOptions.showHighlights !== false;
-    this.blackRailCb.checked = Boolean(state.renderOptions.railSameColor);
+    this.chainSameColorCb.checked = Boolean(state.renderOptions.chainSameColor);
     this.proportional = state.renderOptions.proportional !== false;
     this.proportionalCb.checked = this.proportional;
 

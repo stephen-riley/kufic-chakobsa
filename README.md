@@ -23,8 +23,8 @@ Each glyph tile sits on a configurable unit grid of height `N ∈ {5, 7, 9, 11}`
 | Zone | Coordinates | Purpose |
 | :--- | :--- | :--- |
 | **Left Tick Lane** | `col = 0` | Geminate 3-dot mark `^3` (kept clear of consonant strokes) |
-| **Connector Rail** | `railRow = N - 3` (row `6` in `9×9`) | Horizontal baseline rail linking clusters and frames |
-| **Sub-Baseline Lane** | `rows > railRow` (rows `7–8` in `9×9`) | Sub-baseline vowel marks (`ai`, `e`, `au`, `o`, `i`, `#`) and deep descenders |
+| **Center-Row Chain** | `chainRow = floor(N / 2)` (row `4` in `9×9`) | Horizontal chain link bridging adjacent cluster edges without passing through glyphs |
+| **Sub-Baseline Lane** | bottom 2 rows `rows - 2 .. rows - 1` (rows `7–8` in `9×9`) | Sub-baseline vowel marks (`ai`, `e`, `au`, `o`, `i`, `#`) and deep descenders |
 
 Cells support five Square Kufic geometric primitives (`CellShape`):
 - `full` — full square cell (`<rect>`)
@@ -37,18 +37,15 @@ Cells support five Square Kufic geometric primitives (`CellShape`):
 Letters that share a consonantal skeleton (*rasm*)—such as `ch / h / j`, `b / f`, `d / dh`, `g / k`, `r / z`, `s / sh`, and `t / th`—reference the same `SkeletonSet` while keeping independent `dots` and `dotOffsetsByVariant`:
 
 - **`+ Combine`:** Select 2+ letters and choose which letter's skeleton becomes `baseSkeletonId`. Distinct dot maps are preserved and unreferenced *rasm* sets are automatically pruned.
-- **`Un-combine (Fork)`:** Deep-clones the shared `SkeletonSet` (all variants, widths, `railCells`, `highlightCells`, and red flags) into an independent skeleton for that letter. Disabled when a letter is already the sole user of its skeleton.
+- **`Un-combine (Fork)`:** Deep-clones the shared `SkeletonSet` (all variants, widths, `highlightCells`, and red flags) into an independent skeleton for that letter. Disabled when a letter is already the sole user of its skeleton.
 
 ---
 
-## Variants, Rail Modes & Red Flags
+## Variants, Center-Row Chain & Red Flags
 
 - Each `SkeletonSet` holds one or more `SkeletonVariant` entries (`+ Add`, `Duplicate`, `Rename`, `Move Up/Down`, `Delete` guarded on the last variant).
 - Variants can be flagged red (`Flag Red` + `Flag Note`) and annotated on the `highlights` layer (`#c62828` translucent markers in drafting views, stripped from clean exports).
-- **Rail Modes:**
-  - `overlay`: continuous rail across `railRow` on every tile and inter-cluster gap.
-  - `baked`: uses per-variant `railCells` (preserving deliberate rail breaks/carve-outs, automatically extending across `widthDelta` columns). Painting/erasing the `rail` layer in the Grid Editor initializes `railCells` across `0 .. baseCols - 1` if previously `undefined`; `Reset Rail` restores automatic rail generation.
-  - `hidden`: omits rail cells.
+- **Center-Row Chain:** In Phrase & Frame Composer, chain links occupy `chainRow = floor(N / 2)` (`row 4` in `9×9`) strictly in the `1–3 px` gap between adjacent cluster edges (never passing through letters or `+` conjuncts), with `Show Chain` visibility and `Chain = Ink` color options.
 
 ---
 
@@ -78,8 +75,8 @@ Phrases are written strictly **Left-to-Right (LTR)** as space-separated clusters
 
 ## Frame Mode & Clean Exports
 
-- **Repeating Border / Frame Mode:** Repeats any phrase across all four sides (`top` `0°`, `right` `90°`, `bottom` `180°` or `0°` with `Bottom Upright`, `left` `270°`), joined by 4 `N×N` 90° rail corner stubs around an editable centerpiece (*Dune: Part 3* War Chant Panel).
-- **Clean Monochrome Exports:** `Export SVG` and `Export PNG (1×..4×)` emit `#000000` geometry on a transparent background with semantic `<g data-layer="...">` groups (`rail`, `skeleton`, `dots`, `modifiers`) and zero blueprint gridlines, highlights, or centerpiece chrome.
+- **Repeating Border / Frame Mode:** Repeats any phrase across all four sides (`top` `0°`, `right` `90°`, `bottom` `180°` or `0°` with `Bottom Upright`, `left` `270°`), joined by 4 `N×N` 90° center-row chain corner elbows around an editable centerpiece (*Dune: Part 3* War Chant Panel).
+- **Clean Monochrome Exports:** `Export SVG` and `Export PNG (1×..4×)` emit `#000000` geometry on a transparent background with semantic `<g data-layer="...">` groups (`chain`, `skeleton`, `dots`, `modifiers`) and zero blueprint gridlines, highlights, or centerpiece chrome.
 
 ---
 
@@ -87,7 +84,7 @@ Phrases are written strictly **Left-to-Right (LTR)** as space-separated clusters
 
 Libraries validate against `schema/glyph-library.schema.json` (JSON Schema Draft 2020-12):
 - `schemaVersion`: `"1.0.0"`
-- `gridConfig`: `{ rows: 5|7|9|11, defaultCols: 5..16, railRowOffsetFromBottom: 1..4, defaultGapCols: 0..2 }`
+- `gridConfig`: `{ rows: 5|7|9|11, defaultCols: 5..16, defaultGapCols: 0..3 }` (legacy optional `railRowOffsetFromBottom` accepted on import)
 - `skeletons`: non-empty array of `SkeletonSet` (`id`, `name`, `kind`, `variants[]`)
 - `letters`: array of `LetterEntry` (`id`, `label`, `baseLabel`, `skeletonId`, `dots`, optional `dotOffsetsByVariant`, `defaultVariantId`)
 - `modifiers`: array of `ModifierPreset` (`id`, `tokenKey`, `label`, `category`, `cells`, optional `widthDelta`)

@@ -13,7 +13,7 @@ import { createStore } from '../src/state/store';
 
 const baseOpts: RenderOptions = {
   dotMode: 'normal',
-  railMode: 'overlay',
+  showChain: true,
   interGlyphGap: 1,
   showCaBase: false,
   showGuides: true,
@@ -21,24 +21,24 @@ const baseOpts: RenderOptions = {
 };
 
 describe('composition engine', () => {
-  it('computes railRow === rows - 3 across grid heights 5, 7, 9, 11', () => {
+  it('computes chainRow === Math.floor(rows / 2) across grid heights 5, 7, 9, 11 without interior tile rail', () => {
     for (const rows of [5, 7, 9, 11] as GridRows[]) {
       const lib = createSeedLibrary();
       lib.gridConfig.rows = rows;
       const tile = composeLetterTile(lib, { letterId: 'l', modifiers: [] }, baseOpts);
       expect(tile.rows).toBe(rows);
-      expect(tile.railRow).toBe(rows - 3);
-      expect(tile.layers.rail[`${rows - 3},0`]).toBe('full');
-      expect(tile.layers.rail[`${rows - 3},${tile.cols - 1}`]).toBe('full');
+      expect(tile.chainRow).toBe(Math.floor(rows / 2));
+      expect('rail' in tile.layers).toBe(false);
     }
   });
 
-  it('places 0-gap conjuncts and inter-cluster railBridges in composeLinearPhrase', () => {
+  it('places 0-gap conjuncts and 1..3 px inter-cluster chainBridges on center row in composeLinearPhrase', () => {
     const lib = createSeedLibrary();
     const clusters = parsePhrase('y:ai l:i s+n:i dh#');
 
     const gap1 = composeLinearPhrase(lib, clusters, { ...baseOpts, interGlyphGap: 1 });
     expect(gap1.placed).toHaveLength(4);
+    expect(gap1.chainRow).toBe(4);
 
     const [pYai, pL, pSnI, pDh] = gap1.placed;
     expect(pYai!.xCol).toBe(0);
@@ -47,27 +47,29 @@ describe('composition engine', () => {
     expect(pDh!.xCol).toBe(pSnI!.xCol + pSnI!.tile.cols + 1);
     expect(gap1.totalCols).toBe(pDh!.xCol + pDh!.tile.cols);
 
-    // Rail bridges fill the 1-column gaps at railRow = 6
-    expect(gap1.railBridges).toEqual({
-      [`6,${pYai!.tile.cols}`]: 'full',
-      [`6,${pL!.xCol + pL!.tile.cols}`]: 'full',
-      [`6,${pSnI!.xCol + pSnI!.tile.cols}`]: 'full',
+    // Chain bridges fill the 1-column gaps at chainRow = 4, only between clusters
+    expect(gap1.chainBridges).toEqual({
+      [`4,${pYai!.tile.cols}`]: 'full',
+      [`4,${pL!.xCol + pL!.tile.cols}`]: 'full',
+      [`4,${pSnI!.xCol + pSnI!.tile.cols}`]: 'full',
     });
 
-    const gap2 = composeLinearPhrase(lib, clusters, { ...baseOpts, interGlyphGap: 2 });
-    expect(gap2.placed[1]!.xCol).toBe(pYai!.tile.cols + 2);
-    expect(Object.keys(gap2.railBridges)).toHaveLength(6);
+    const gap3 = composeLinearPhrase(lib, clusters, { ...baseOpts, interGlyphGap: 3 });
+    expect(gap3.placed[1]!.xCol).toBe(pYai!.tile.cols + 3);
+    expect(Object.keys(gap3.chainBridges)).toHaveLength(9);
 
     const gap0 = composeLinearPhrase(lib, clusters, { ...baseOpts, interGlyphGap: 0 });
     expect(gap0.placed[1]!.xCol).toBe(pYai!.tile.cols);
-    expect(gap0.railBridges).toEqual({});
+    expect(gap0.chainBridges).toEqual({});
 
-    const railHidden = composeLinearPhrase(lib, clusters, {
+    // Hiding chain preserves spacing while omitting bridge cells
+    const chainHidden = composeLinearPhrase(lib, clusters, {
       ...baseOpts,
-      interGlyphGap: 1,
-      railMode: 'hidden',
+      interGlyphGap: 2,
+      showChain: false,
     });
-    expect(railHidden.railBridges).toEqual({});
+    expect(chainHidden.placed[1]!.xCol).toBe(pYai!.tile.cols + 2);
+    expect(chainHidden.chainBridges).toEqual({});
   });
 
   it('anchors 3-zone modifiers (left, middle, right) relative to variable-width glyphs non-proportionally', () => {
@@ -179,38 +181,22 @@ describe('composition engine', () => {
     expect(anchorWithCa.layers.modifiers).toEqual({});
   });
 
-  it('preserves baked rail carve-outs while extending zone columns, vs full overlay', () => {
+  it('never draws chain links inside glyph or conjunct columns', () => {
     const lib = createSeedLibrary();
-    const nSkel = lib.skeletons.find((s) => s.id === 'rasm-n')!;
-    nSkel.variants[0]!.railCells = {
-      '6,0': 'full',
-      '6,1': 'full',
-      // deliberate carve-out at 6,2..6,4
-      '6,5': 'full',
-      '6,6': 'full',
-      '6,7': 'full',
-      '6,8': 'full',
-    };
-
-    const bakedExpanded = composeLetterTile(
-      lib,
-      { letterId: 'n', modifiers: ['iu'] },
-      { ...baseOpts, railMode: 'baked' },
-    );
-    expect(bakedExpanded.layers.rail['6,2']).toBeUndefined();
-    expect(bakedExpanded.layers.rail['6,3']).toBeUndefined();
-    expect(bakedExpanded.layers.rail['6,5']).toBe('full');
-    expect(bakedExpanded.layers.rail['6,8']).toBe('full');
-    expect(bakedExpanded.layers.rail['6,9']).toBe('full');
-
-    const overlayExpanded = composeLetterTile(
-      lib,
-      { letterId: 'n', modifiers: ['iu'] },
-      { ...baseOpts, railMode: 'overlay' },
-    );
-    for (let c = 0; c < overlayExpanded.cols; c += 1) {
-      expect(overlayExpanded.layers.rail[`6,${c}`]).toBe('full');
-    }
+    const layout = composeLinearPhrase(lib, parsePhrase('n s+n:i'), {
+      ...baseOpts,
+      proportional: true,
+      interGlyphGap: 2,
+      showChain: true,
+    });
+    expect(layout.placed).toHaveLength(2);
+    const [pN, pSnI] = layout.placed;
+    // Chain link sits strictly in the 2 gap columns between n and s+n:i
+    expect(layout.chainBridges).toEqual({
+      [`4,${pN!.tile.cols}`]: 'full',
+      [`4,${pN!.tile.cols + 1}`]: 'full',
+    });
+    expect(pSnI!.xCol).toBe(pN!.tile.cols + 2);
   });
 
   it('filters out-of-bounds cells without clamping and throws on unknown letter or modifier', () => {
@@ -299,25 +285,24 @@ describe('composition engine', () => {
       rotationDeg: 270,
     });
 
-    // Corner positions and rail bridge cells (rIn = 6, rOut = 2)
+    // Corner positions and symmetrical center-row chain elbow cells (chainRow = 4)
     expect(frameRot180.corners.tl).toMatchObject({ x: 0, y: 0, size: n });
     expect(frameRot180.corners.tr).toMatchObject({ x: n + h, y: 0, size: n });
     expect(frameRot180.corners.br).toMatchObject({ x: n + h, y: n + v, size: n });
     expect(frameRot180.corners.bl).toMatchObject({ x: 0, y: n + v, size: n });
 
-    expect(frameRot180.corners.tl.cells['6,6']).toBe('full');
-    expect(frameRot180.corners.tl.cells['8,6']).toBe('full');
-    expect(frameRot180.corners.tl.cells['6,8']).toBe('full');
-    expect(frameRot180.corners.tr.cells['6,0']).toBe('full');
-    expect(frameRot180.corners.tr.cells['6,2']).toBe('full');
-    expect(frameRot180.corners.tr.cells['8,2']).toBe('full');
-    // When bottomUpright === false, bottom rail is at mirrored row rOut = 2
-    expect(frameRot180.corners.br.cells['2,2']).toBe('full');
-    expect(frameRot180.corners.br.cells['0,2']).toBe('full');
-    expect(frameRot180.corners.br.cells['2,0']).toBe('full');
-    expect(frameRot180.corners.bl.cells['2,6']).toBe('full');
-    expect(frameRot180.corners.bl.cells['0,6']).toBe('full');
-    expect(frameRot180.corners.bl.cells['2,8']).toBe('full');
+    expect(frameRot180.corners.tl.cells['4,4']).toBe('full');
+    expect(frameRot180.corners.tl.cells['8,4']).toBe('full');
+    expect(frameRot180.corners.tl.cells['4,8']).toBe('full');
+    expect(frameRot180.corners.tr.cells['4,0']).toBe('full');
+    expect(frameRot180.corners.tr.cells['4,4']).toBe('full');
+    expect(frameRot180.corners.tr.cells['8,4']).toBe('full');
+    expect(frameRot180.corners.br.cells['4,4']).toBe('full');
+    expect(frameRot180.corners.br.cells['0,4']).toBe('full');
+    expect(frameRot180.corners.br.cells['4,0']).toBe('full');
+    expect(frameRot180.corners.bl.cells['4,4']).toBe('full');
+    expect(frameRot180.corners.bl.cells['0,4']).toBe('full');
+    expect(frameRot180.corners.bl.cells['4,8']).toBe('full');
 
     expect(frameRot180.centerPanel).toEqual({
       x: n,
@@ -328,9 +313,9 @@ describe('composition engine', () => {
       subtitle: 'Chakobsa War Chant Panel',
     });
 
-    // When bottomUpright === true, bottom rotation is 0° and br/bl connect down to rIn = 6
+    // When bottomUpright === true, bottom rotation is 0° and br/bl still meet row/col 4 symmetrically
     const frameUpright = composeFrameLayout(lib, clusters, {
-      renderOptions: { ...baseOpts, railMode: 'overlay' },
+      renderOptions: { ...baseOpts, showChain: true },
       horizontalRepeats: 1,
       verticalRepeats: 1,
       bottomUpright: true,
@@ -338,47 +323,45 @@ describe('composition engine', () => {
       centerSubtitle: 'Custom Sub',
     });
     expect(frameUpright.sides.bottom.rotationDeg).toBe(0);
-    expect(frameUpright.corners.br.cells['6,2']).toBe('full');
-    expect(frameUpright.corners.bl.cells['6,6']).toBe('full');
+    expect(frameUpright.corners.br.cells['4,0']).toBe('full');
+    expect(frameUpright.corners.bl.cells['4,8']).toBe('full');
     expect(frameUpright.centerPanel.title).toBe('Custom Title');
     expect(frameUpright.centerPanel.subtitle).toBe('Custom Sub');
 
-    // Hidden rail produces empty corner cells
-    const frameHiddenRail = composeFrameLayout(lib, clusters, {
-      renderOptions: { ...baseOpts, railMode: 'hidden' },
+    // Hidden chain produces empty corner cells
+    const frameHiddenChain = composeFrameLayout(lib, clusters, {
+      renderOptions: { ...baseOpts, showChain: false },
       horizontalRepeats: 1,
       verticalRepeats: 1,
       bottomUpright: false,
     });
-    expect(frameHiddenRail.corners.tl.cells).toEqual({});
-    expect(frameHiddenRail.corners.tr.cells).toEqual({});
-    expect(frameHiddenRail.corners.br.cells).toEqual({});
-    expect(frameHiddenRail.corners.bl.cells).toEqual({});
+    expect(frameHiddenChain.corners.tl.cells).toEqual({});
+    expect(frameHiddenChain.corners.tr.cells).toEqual({});
+    expect(frameHiddenChain.corners.br.cells).toEqual({});
+    expect(frameHiddenChain.corners.bl.cells).toEqual({});
   });
 });
 
 describe('Gate 2 regression checks', () => {
   it('aligns mixed per-skeleton SkeletonSet.rows in composeLinearPhrase and renderLinearSvg', () => {
     const lib = createSeedLibrary();
-    // Global gridConfig.rows = 9 (offset 3), while rasm-l has per-skeleton rows = 11
+    // Global gridConfig.rows = 9 (chainRow 4), while rasm-l has per-skeleton rows = 11 (chainRow 5)
     lib.skeletons.find((s) => s.id === 'rasm-l')!.rows = 11;
 
     const opts: RenderOptions = { ...baseOpts, cellSize: 20 };
     const layout = composeLinearPhrase(lib, parsePhrase('E l n'), opts);
 
     expect(layout.rows).toBe(11);
-    expect(layout.railRow).toBe(8);
+    expect(layout.chainRow).toBe(5);
     expect(layout.placed).toHaveLength(3);
 
     for (const placed of layout.placed) {
       expect(placed.tile.rows).toBe(11);
-      expect(placed.tile.railRow).toBe(8);
-      expect(placed.tile.layers.rail['8,0']).toBe('full');
-      expect(placed.tile.layers.rail['6,0']).toBeUndefined();
+      expect(placed.tile.chainRow).toBe(5);
     }
 
-    // Rail bridges also sit on aligned railRow = 8
-    expect(Object.keys(layout.railBridges).every((k) => k.startsWith('8,'))).toBe(true);
+    // Chain bridges sit on aligned chainRow = 5
+    expect(Object.keys(layout.chainBridges).every((k) => k.startsWith('5,'))).toBe(true);
 
     const svg = renderLinearSvg(layout, opts);
     const expectedW = layout.totalCols * 20;
@@ -387,54 +370,18 @@ describe('Gate 2 regression checks', () => {
     expect(svg).toContain(`viewBox="0 0 ${expectedW} ${expectedH}"`);
   });
 
-  it('migrates custom variant.railCells (with carved-out gap) on store.setGridRows(11) so baked + widthDelta stays on row 8', () => {
+  it('updates gridConfig.rows via store.setGridRows(11) and updates chainRow accordingly', () => {
     const lib = createSeedLibrary();
-    const nSkel = lib.skeletons.find((s) => s.id === 'rasm-n')!;
-    nSkel.variants[0]!.railCells = {
-      '6,0': 'full',
-      '6,1': 'full',
-      // carved-out gap at cols 2..4
-      '6,5': 'full',
-      '6,6': 'full',
-      '6,7': 'full',
-      '6,8': 'full',
-    };
-
     const store = createStore(lib);
     store.setGridRows(11);
 
-    const migratedLib = store.getState().library;
-    expect(migratedLib.gridConfig.rows).toBe(11);
-    const migratedRail = migratedLib.skeletons.find((s) => s.id === 'rasm-n')!.variants[0]!
-      .railCells!;
-    expect(migratedRail).toEqual({
-      '8,0': 'full',
-      '8,1': 'full',
-      '8,5': 'full',
-      '8,6': 'full',
-      '8,7': 'full',
-      '8,8': 'full',
-    });
+    const updatedLib = store.getState().library;
+    expect(updatedLib.gridConfig.rows).toBe(11);
 
-    const tile = composeLetterTile(
-      migratedLib,
-      { letterId: 'n', modifiers: ['iu'] },
-      { ...baseOpts, railMode: 'baked' },
-    );
-    expect(tile.rows).toBe(11);
-    expect(tile.railRow).toBe(8);
-    expect(tile.cols).toBe(10);
-
-    // Baked rail + zone extension all sit on row 8, preserving gap 2..4 and zero split onto row 6
-    expect(tile.layers.rail).toEqual({
-      '8,0': 'full',
-      '8,1': 'full',
-      '8,5': 'full',
-      '8,6': 'full',
-      '8,7': 'full',
-      '8,8': 'full',
-      '8,9': 'full',
-    });
+    const layout = composeLinearPhrase(updatedLib, parsePhrase('n l'), baseOpts);
+    expect(layout.rows).toBe(11);
+    expect(layout.chainRow).toBe(5);
+    expect(Object.keys(layout.chainBridges)).toEqual([`5,${layout.placed[0]!.tile.cols}`]);
   });
 
   it('trims tiles proportionally while preserving 1-col glyph gap and 0-col conjunct abutment', () => {
@@ -446,8 +393,6 @@ describe('Gate 2 regression checks', () => {
     expect(lTile.cols).toBe(4);
     expect(lTile.layers.skeleton['1,0']).toBe('full');
     expect(lTile.layers.skeleton['1,3']).toBe('full');
-    expect(lTile.layers.rail['6,0']).toBe('full');
-    expect(lTile.layers.rail['6,3']).toBe('full');
 
     // t^3:a has ^3 leftCols=2 (col 0 dots, col 1 air gap) + t width 5 -> trims to 7 cols (0..6)
     const tGemTile = composeLetterTile(

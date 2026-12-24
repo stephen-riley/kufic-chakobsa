@@ -25,7 +25,6 @@
       "required": [
         "rows",
         "defaultCols",
-        "railRowOffsetFromBottom",
         "defaultGapCols"
       ],
       "additionalProperties": false,
@@ -47,7 +46,7 @@
         "defaultGapCols": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 2
+          "maximum": 3
         }
       }
     },

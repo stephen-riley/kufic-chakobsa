@@ -44,22 +44,11 @@ function filterCellMap(source: CellMap | undefined, rows: number, cols: number):
   return out;
 }
 
-function fillRowSpan(
-  target: CellMap,
-  row: number,
-  startCol: number,
-  endColInclusive: number,
-  rows: number,
-  cols: number,
-): void {
-  if (row < 0 || row >= rows) {
-    return;
-  }
-  const lo = Math.max(0, startCol);
-  const hi = Math.min(cols - 1, endColInclusive);
-  for (let c = lo; c <= hi; c += 1) {
-    target[cellKey(row, c)] = 'full';
-  }
+/**
+ * Returns the 0-indexed vertical center row for chain links and centerline guides.
+ */
+export function getChainRow(rows: number): number {
+  return Math.floor(rows / 2);
 }
 
 export function composeLetterTile(
@@ -90,7 +79,7 @@ export function composeLetterTile(
       : undefined) ?? skeleton.variants[0]!;
 
   const rows = skeleton.rows ?? lib.gridConfig.rows;
-  const railRow = rows - lib.gridConfig.railRowOffsetFromBottom;
+  const chainRow = getChainRow(rows);
   const baseCols = variant.cols ?? skeleton.defaultCols ?? lib.gridConfig.defaultCols;
 
   const modifierByTokenKey = new Map<string, ModifierPreset>();
@@ -203,26 +192,10 @@ export function composeLetterTile(
       cumulativeDelta += mod.widthDelta ?? 0;
     }
 
-    let railLayer: CellMap = {};
-    if (options.railMode === 'hidden') {
-      railLayer = {};
-    } else if (options.railMode === 'overlay') {
-      fillRowSpan(railLayer, railRow, 0, cols - 1, rows, cols);
-    } else {
-      if (variant.railCells === undefined) {
-        fillRowSpan(railLayer, railRow, 0, cols - 1, rows, cols);
-      } else {
-        railLayer = filterCellMap(variant.railCells, rows, cols);
-        if (widthDelta > 0) {
-          fillRowSpan(railLayer, railRow, baseCols, cols - 1, rows, cols);
-        }
-      }
-    }
-
     const tile: ComposedTile = {
       rows,
       cols,
-      railRow,
+      chainRow,
       token: {
         ...token,
         modifiers: [...token.modifiers],
@@ -231,7 +204,6 @@ export function composeLetterTile(
       skeleton,
       variant,
       layers: {
-        rail: railLayer,
         skeleton: skeletonLayer,
         dots: dotsLayer,
         modifiers: modifiersLayer,
@@ -239,16 +211,14 @@ export function composeLetterTile(
       },
     };
 
-    return options.proportional ? trimTileProportionally(tile, options) : tile;
+    return options.proportional ? trimTileProportionally(tile) : tile;
   }
 
   return applyZonedModifiersToBase({
     lib,
     rows,
-    railRow,
+    chainRow,
     baseCols,
-    hasBakedRail: variant.railCells !== undefined,
-    baseRailLayer: filterCellMap(variant.railCells, rows, baseCols),
     baseSkeletonLayer,
     baseDotsLayer,
     baseHighlightsLayer,
@@ -297,10 +267,8 @@ export function buildSpecimenToken(
 function applyZonedModifiersToBase(params: {
   lib: GlyphLibrary;
   rows: number;
-  railRow: number;
+  chainRow: number;
   baseCols: number;
-  hasBakedRail: boolean;
-  baseRailLayer: CellMap;
   baseSkeletonLayer: CellMap;
   baseDotsLayer: CellMap;
   baseHighlightsLayer: CellMap;
@@ -314,10 +282,8 @@ function applyZonedModifiersToBase(params: {
   const {
     lib,
     rows,
-    railRow,
+    chainRow,
     baseCols,
-    hasBakedRail,
-    baseRailLayer,
     baseSkeletonLayer,
     baseDotsLayer,
     baseHighlightsLayer,
@@ -455,27 +421,10 @@ function applyZonedModifiersToBase(params: {
     }
   }
 
-  let railLayer: CellMap = {};
-  if (options.railMode === 'hidden') {
-    railLayer = {};
-  } else if (options.railMode === 'overlay' || !hasBakedRail) {
-    fillRowSpan(railLayer, railRow, 0, finalCols - 1, rows, finalCols);
-  } else {
-    railLayer = shiftCellMapCols(baseRailLayer, dx, rows, finalCols);
-    const skelSpanStart = Math.max(0, dx);
-    const skelSpanEnd = Math.min(finalCols - 1, baseCols - 1 + dx);
-    if (skelSpanStart > 0) {
-      fillRowSpan(railLayer, railRow, 0, skelSpanStart - 1, rows, finalCols);
-    }
-    if (skelSpanEnd < finalCols - 1) {
-      fillRowSpan(railLayer, railRow, skelSpanEnd + 1, finalCols - 1, rows, finalCols);
-    }
-  }
-
   return {
     rows,
     cols: finalCols,
-    railRow,
+    chainRow,
     token: {
       ...token,
       modifiers: [...token.modifiers],
@@ -484,7 +433,6 @@ function applyZonedModifiersToBase(params: {
     skeleton,
     variant,
     layers: {
-      rail: railLayer,
       skeleton: skeletonLayer,
       dots: dotsLayer,
       modifiers: modifiersLayer,
@@ -513,10 +461,7 @@ function shiftCellMapCols(
   return out;
 }
 
-export function trimTileProportionally(
-  tile: ComposedTile,
-  options: RenderOptions,
-): ComposedTile {
+export function trimTileProportionally(tile: ComposedTile): ComposedTile {
   let minCol = Number.POSITIVE_INFINITY;
   let maxCol = -1;
 
@@ -537,20 +482,10 @@ export function trimTileProportionally(
   const trimmedCols = Math.max(1, maxCol - minCol + 1);
   const dx = -minCol;
 
-  let railLayer: CellMap = {};
-  if (options.railMode === 'hidden') {
-    railLayer = {};
-  } else if (options.railMode === 'overlay' || tile.variant.railCells === undefined) {
-    fillRowSpan(railLayer, tile.railRow, 0, trimmedCols - 1, tile.rows, trimmedCols);
-  } else {
-    railLayer = shiftCellMapCols(tile.layers.rail, dx, tile.rows, trimmedCols);
-  }
-
   return {
     ...tile,
     cols: trimmedCols,
     layers: {
-      rail: railLayer,
       skeleton: shiftCellMapCols(tile.layers.skeleton, dx, tile.rows, trimmedCols),
       dots: shiftCellMapCols(tile.layers.dots, dx, tile.rows, trimmedCols),
       modifiers: shiftCellMapCols(tile.layers.modifiers, dx, tile.rows, trimmedCols),
@@ -562,7 +497,7 @@ export function trimTileProportionally(
 export interface ModifierZonePreviewLayout {
   rows: number;
   cols: number;
-  railRow: number;
+  chainRow: number;
   placeholderStartCol: number;
   placeholderCols: number;
   cells: CellMap;
@@ -573,14 +508,14 @@ export function composeModifierZonePreview(
   mod: ModifierPreset,
 ): ModifierZonePreviewLayout {
   const rows = lib.gridConfig.rows;
-  const railRow = rows - lib.gridConfig.railRowOffsetFromBottom;
+  const chainRow = getChainRow(rows);
 
   if (!hasZonedModifierData(mod)) {
     const cols = lib.gridConfig.defaultCols + (mod.widthDelta ?? 0);
     return {
       rows,
       cols,
-      railRow,
+      chainRow,
       placeholderStartCol: 2,
       placeholderCols: Math.max(1, lib.gridConfig.defaultCols - 4),
       cells: filterCellMap(mod.cells, rows, cols),
@@ -640,7 +575,7 @@ export function composeModifierZonePreview(
   return {
     rows,
     cols,
-    railRow,
+    chainRow,
     placeholderStartCol: dx,
     placeholderCols,
     cells,
@@ -678,18 +613,17 @@ function shiftCellMapRows(
 function alignTileToLayoutRows(
   tile: ComposedTile,
   targetRows: number,
-  targetRailRow: number,
+  targetChainRow: number,
 ): ComposedTile {
-  if (tile.rows === targetRows && tile.railRow === targetRailRow) {
+  if (tile.rows === targetRows && tile.chainRow === targetChainRow) {
     return tile;
   }
-  const dy = targetRailRow - tile.railRow;
+  const dy = targetChainRow - tile.chainRow;
   return {
     ...tile,
     rows: targetRows,
-    railRow: targetRailRow,
+    chainRow: targetChainRow,
     layers: {
-      rail: shiftCellMapRows(tile.layers.rail, dy, targetRows, tile.cols),
       skeleton: shiftCellMapRows(tile.layers.skeleton, dy, targetRows, tile.cols),
       dots: shiftCellMapRows(tile.layers.dots, dy, targetRows, tile.cols),
       modifiers: shiftCellMapRows(tile.layers.modifiers, dy, targetRows, tile.cols),
@@ -733,20 +667,15 @@ export function composeConjunctTile(
   );
 
   const rows = Math.max(lib.gridConfig.rows, ...rawBareTiles.map((t) => t.rows));
-  const railRow = rows - lib.gridConfig.railRowOffsetFromBottom;
-  const alignedBare = rawBareTiles.map((t) => alignTileToLayoutRows(t, rows, railRow));
+  const chainRow = getChainRow(rows);
+  const alignedBare = rawBareTiles.map((t) => alignTileToLayoutRows(t, rows, chainRow));
 
   const combinedSkeleton: CellMap = {};
   const combinedDots: CellMap = {};
   const combinedHighlights: CellMap = {};
-  const combinedRail: CellMap = {};
-  let hasBakedRail = false;
   let cursorCol = 0;
 
   for (const part of alignedBare) {
-    if (part.variant.railCells !== undefined) {
-      hasBakedRail = true;
-    }
     for (const [k, shape] of Object.entries(part.layers.skeleton)) {
       const p = parseCellKey(k);
       if (p) combinedSkeleton[cellKey(p.row, cursorCol + p.col)] = shape;
@@ -758,10 +687,6 @@ export function composeConjunctTile(
     for (const [k, shape] of Object.entries(part.layers.highlights)) {
       const p = parseCellKey(k);
       if (p) combinedHighlights[cellKey(p.row, cursorCol + p.col)] = shape;
-    }
-    for (const [k, shape] of Object.entries(part.layers.rail)) {
-      const p = parseCellKey(k);
-      if (p) combinedRail[cellKey(p.row, cursorCol + p.col)] = shape;
     }
     cursorCol += part.cols;
   }
@@ -792,6 +717,7 @@ export function composeConjunctTile(
   if (
     options.showCaBase &&
     lastToken.modifiers.length === 0 &&
+    !lastToken.finalMark &&
     lastTile.skeleton.kind === 'consonant'
   ) {
     const caBaseMod = modifierByTokenKey.get('a');
@@ -819,7 +745,7 @@ export function composeConjunctTile(
     return {
       rows,
       cols: combinedCols,
-      railRow,
+      chainRow,
       token: {
         ...lastToken,
         modifiers: [...lastToken.modifiers],
@@ -828,7 +754,6 @@ export function composeConjunctTile(
       skeleton: lastTile.skeleton,
       variant: lastTile.variant,
       layers: {
-        rail: combinedRail,
         skeleton: combinedSkeleton,
         dots: combinedDots,
         modifiers: {},
@@ -840,10 +765,8 @@ export function composeConjunctTile(
   return applyZonedModifiersToBase({
     lib,
     rows,
-    railRow,
+    chainRow,
     baseCols: combinedCols,
-    hasBakedRail,
-    baseRailLayer: combinedRail,
     baseSkeletonLayer: combinedSkeleton,
     baseDotsLayer: combinedDots,
     baseHighlightsLayer: combinedHighlights,
@@ -865,7 +788,7 @@ export function composeLinearPhrase(
   clusters: ClusterUnit[],
   options: RenderOptions,
 ): LinearLayout {
-  const gap = Math.max(0, Math.min(2, Math.round(options.interGlyphGap)));
+  const gap = Math.max(0, Math.min(3, Math.round(options.interGlyphGap)));
 
   const rawPlaced: PlacedGlyph[] = [];
   const gapSpans: Array<{ startCol: number; count: number }> = [];
@@ -903,18 +826,18 @@ export function composeLinearPhrase(
     rawPlaced.length === 0
       ? lib.gridConfig.rows
       : Math.max(lib.gridConfig.rows, ...rawPlaced.map((p) => p.tile.rows));
-  const railRow = rows - lib.gridConfig.railRowOffsetFromBottom;
+  const chainRow = getChainRow(rows);
 
   const placed: PlacedGlyph[] = rawPlaced.map((entry) => ({
     ...entry,
-    tile: alignTileToLayoutRows(entry.tile, rows, railRow),
+    tile: alignTileToLayoutRows(entry.tile, rows, chainRow),
   }));
 
-  const railBridges: CellMap = {};
-  if (options.railMode !== 'hidden' && railRow >= 0 && railRow < rows) {
+  const chainBridges: CellMap = {};
+  if (options.showChain !== false && chainRow >= 0 && chainRow < rows) {
     for (const span of gapSpans) {
       for (let g = 0; g < span.count; g += 1) {
-        railBridges[cellKey(railRow, span.startCol + g)] = 'full';
+        chainBridges[cellKey(chainRow, span.startCol + g)] = 'full';
       }
     }
   }
@@ -922,22 +845,20 @@ export function composeLinearPhrase(
   return {
     rows,
     totalCols: xCol,
-    railRow,
+    chainRow,
     placed,
-    railBridges,
+    chainBridges,
   };
 }
 
 function buildCornerCells(
   corner: CornerId,
   n: number,
-  rIn: number,
-  rOut: number,
-  bottomUpright: boolean,
-  railHidden: boolean,
+  chainRow: number,
+  chainHidden: boolean,
 ): CellMap {
   const cells: CellMap = {};
-  if (railHidden) {
+  if (chainHidden || chainRow < 0 || chainRow >= n) {
     return cells;
   }
 
@@ -948,43 +869,41 @@ function buildCornerCells(
   };
 
   if (corner === 'tl') {
-    for (let r = rIn; r <= n - 1; r += 1) {
-      addFull(r, rIn);
+    for (let r = chainRow; r <= n - 1; r += 1) {
+      addFull(r, chainRow);
     }
-    for (let c = rIn; c <= n - 1; c += 1) {
-      addFull(rIn, c);
+    for (let c = chainRow; c <= n - 1; c += 1) {
+      addFull(chainRow, c);
     }
     return cells;
   }
 
   if (corner === 'tr') {
-    for (let c = 0; c <= rOut; c += 1) {
-      addFull(rIn, c);
+    for (let c = 0; c <= chainRow; c += 1) {
+      addFull(chainRow, c);
     }
-    for (let r = rIn; r <= n - 1; r += 1) {
-      addFull(r, rOut);
+    for (let r = chainRow; r <= n - 1; r += 1) {
+      addFull(r, chainRow);
     }
     return cells;
   }
 
   if (corner === 'br') {
-    const brRow = bottomUpright ? rIn : rOut;
-    for (let r = 0; r <= brRow; r += 1) {
-      addFull(r, rOut);
+    for (let r = 0; r <= chainRow; r += 1) {
+      addFull(r, chainRow);
     }
-    for (let c = 0; c <= rOut; c += 1) {
-      addFull(brRow, c);
+    for (let c = 0; c <= chainRow; c += 1) {
+      addFull(chainRow, c);
     }
     return cells;
   }
 
   // 'bl'
-  const blRow = bottomUpright ? rIn : rOut;
-  for (let c = rIn; c <= n - 1; c += 1) {
-    addFull(blRow, c);
+  for (let c = chainRow; c <= n - 1; c += 1) {
+    addFull(chainRow, c);
   }
-  for (let r = 0; r <= blRow; r += 1) {
-    addFull(r, rIn);
+  for (let r = 0; r <= chainRow; r += 1) {
+    addFull(r, chainRow);
   }
   return cells;
 }
@@ -1058,9 +977,8 @@ export function composeFrameLayout(
     },
   };
 
-  const rIn = n - lib.gridConfig.railRowOffsetFromBottom;
-  const rOut = n - 1 - rIn;
-  const railHidden = frameOpts.renderOptions.railMode === 'hidden';
+  const chainRow = getChainRow(n);
+  const chainHidden = frameOpts.renderOptions.showChain === false;
 
   const corners: Record<CornerId, CornerStub> = {
     tl: {
@@ -1068,36 +986,36 @@ export function composeFrameLayout(
       x: 0,
       y: 0,
       size: n,
-      railEntrySide: 'left',
-      railExitSide: 'top',
-      cells: buildCornerCells('tl', n, rIn, rOut, frameOpts.bottomUpright, railHidden),
+      chainEntrySide: 'left',
+      chainExitSide: 'top',
+      cells: buildCornerCells('tl', n, chainRow, chainHidden),
     },
     tr: {
       corner: 'tr',
       x: n + h,
       y: 0,
       size: n,
-      railEntrySide: 'top',
-      railExitSide: 'right',
-      cells: buildCornerCells('tr', n, rIn, rOut, frameOpts.bottomUpright, railHidden),
+      chainEntrySide: 'top',
+      chainExitSide: 'right',
+      cells: buildCornerCells('tr', n, chainRow, chainHidden),
     },
     br: {
       corner: 'br',
       x: n + h,
       y: n + v,
       size: n,
-      railEntrySide: 'right',
-      railExitSide: 'bottom',
-      cells: buildCornerCells('br', n, rIn, rOut, frameOpts.bottomUpright, railHidden),
+      chainEntrySide: 'right',
+      chainExitSide: 'bottom',
+      cells: buildCornerCells('br', n, chainRow, chainHidden),
     },
     bl: {
       corner: 'bl',
       x: 0,
       y: n + v,
       size: n,
-      railEntrySide: 'bottom',
-      railExitSide: 'left',
-      cells: buildCornerCells('bl', n, rIn, rOut, frameOpts.bottomUpright, railHidden),
+      chainEntrySide: 'bottom',
+      chainExitSide: 'left',
+      cells: buildCornerCells('bl', n, chainRow, chainHidden),
     },
   };
 

@@ -57,10 +57,11 @@ describe('glyph-library.schema.json validation', () => {
     expect(geminates[0]!.tokenKey).toBe('^3');
   });
 
-  it('accepts valid optional grid heights (5, 9, 11) and per-variant dotOffsets/railCells', () => {
+  it('accepts valid optional grid heights (5, 9, 11), defaultGapCols 0..3, and legacy optional rail fields', () => {
     for (const rows of [5, 9, 11] as const) {
       const lib = createSeedLibrary();
       lib.gridConfig.rows = rows;
+      lib.gridConfig.defaultGapCols = 3;
       lib.skeletons[0]!.rows = rows;
       lib.skeletons[0]!.variants[0]!.railCells = { '3,1': 'full', '3,2': 'tl' };
       lib.letters[0]!.defaultVariantId = 'default';

@@ -1,8 +1,6 @@
 import { createSeedLibrary } from '../data/seedLibrary';
 import { loadThemePreference, resolveTheme } from './theme';
 import {
-  cellKey,
-  parseCellKey,
   type CellMap,
   type CellShape,
   type GlyphLibrary,
@@ -128,14 +126,17 @@ export function validateLibrary(
   if (!isIntInRange(data.gridConfig.defaultCols, 5, 16)) {
     return { ok: false, error: 'gridConfig.defaultCols must be an integer in 5..16' };
   }
-  if (!isIntInRange(data.gridConfig.railRowOffsetFromBottom, 1, 4)) {
+  if (
+    data.gridConfig.railRowOffsetFromBottom !== undefined &&
+    !isIntInRange(data.gridConfig.railRowOffsetFromBottom, 1, 4)
+  ) {
     return {
       ok: false,
       error: 'gridConfig.railRowOffsetFromBottom must be an integer in 1..4',
     };
   }
-  if (!isIntInRange(data.gridConfig.defaultGapCols, 0, 2)) {
-    return { ok: false, error: 'gridConfig.defaultGapCols must be an integer in 0..2' };
+  if (!isIntInRange(data.gridConfig.defaultGapCols, 0, 3)) {
+    return { ok: false, error: 'gridConfig.defaultGapCols must be an integer in 0..3' };
   }
 
   if (!Array.isArray(data.skeletons) || data.skeletons.length < 1) {
@@ -481,8 +482,8 @@ export class Store {
       selectedVariantId: initialSelection.selectedVariantId,
       renderOptions: {
         dotMode: 'normal',
-        railMode: 'overlay',
-        railSameColor: false,
+        showChain: true,
+        chainSameColor: false,
         darkMode: resolveTheme(loadThemePreference()) === 'dark',
         interGlyphGap: 1,
         proportional: true,
@@ -676,47 +677,7 @@ export class Store {
 
   setGridRows(rows: GridRows): void {
     const nextLib = structuredClone(this.state.library);
-    const oldRows = nextLib.gridConfig.rows;
-    const offset = nextLib.gridConfig.railRowOffsetFromBottom;
-    const oldRailRow = oldRows - offset;
-    const newRailRow = rows - offset;
-
     nextLib.gridConfig.rows = rows;
-
-    if (oldRailRow !== newRailRow) {
-      for (const skeleton of nextLib.skeletons) {
-        if (skeleton.rows !== undefined) {
-          continue;
-        }
-        for (const variant of skeleton.variants) {
-          if (variant.railCells === undefined) {
-            continue;
-          }
-          const remapped: CellMap = {};
-          const movedRailEntries: Array<[number, CellShape]> = [];
-          for (const [key, shape] of Object.entries(variant.railCells)) {
-            const parsed = parseCellKey(key);
-            if (!parsed) {
-              continue;
-            }
-            if (parsed.row === oldRailRow) {
-              movedRailEntries.push([parsed.col, shape]);
-            } else if (parsed.row >= 0 && parsed.row < rows && parsed.col >= 0) {
-              remapped[cellKey(parsed.row, parsed.col)] = shape;
-            }
-          }
-          if (newRailRow >= 0 && newRailRow < rows) {
-            for (const [col, shape] of movedRailEntries) {
-              if (col >= 0) {
-                remapped[cellKey(newRailRow, col)] = shape;
-              }
-            }
-          }
-          variant.railCells = remapped;
-        }
-      }
-    }
-
     this.commitLibrary(nextLib);
   }
 

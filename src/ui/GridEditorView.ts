@@ -1,5 +1,10 @@
 import { getModifierReferenceGlyphUrl, getReferenceGlyphUrl } from '../data/referenceGlyphs';
-import { composeLetterTile, composeModifierZonePreview } from '../engine/composer';
+import {
+  buildSpecimenToken,
+  composeLetterTile,
+  composeModifierZonePreview,
+  getChainRow,
+} from '../engine/composer';
 import { serializeToken } from '../engine/parser';
 import {
   addVariant,
@@ -41,11 +46,11 @@ import { renderTileSvg } from '../render/svgRenderer';
 import type { Store } from '../state/store';
 
 type SidebarTab = 'letters' | 'modifiers';
-type EditLayer = 'skeleton' | 'dots' | 'rail' | 'highlights';
+type EditLayer = 'skeleton' | 'dots' | 'highlights';
 
 interface ZoneGuideState {
   tickLane: boolean;
-  railLane: boolean;
+  chainLane: boolean;
   subBaseline: boolean;
   gridLines: boolean;
 }
@@ -67,7 +72,6 @@ const BRUSH_SHAPES: Array<{ shape: CellShape; label: string }> = [
 const LAYERS: Array<{ id: EditLayer; label: string }> = [
   { id: 'skeleton', label: 'Skeleton' },
   { id: 'dots', label: 'Dots' },
-  { id: 'rail', label: 'Rail' },
   { id: 'highlights', label: 'Highlights' },
 ];
 
@@ -151,7 +155,7 @@ export class GridEditorView {
   };
   private zones: ZoneGuideState = {
     tickLane: true,
-    railLane: true,
+    chainLane: true,
     subBaseline: true,
     gridLines: true,
   };
@@ -397,7 +401,6 @@ export class GridEditorView {
         const thumbWrap = document.createElement('div');
         thumbWrap.className = 'item-thumb';
         const renderOpts = this.store.getState().renderOptions;
-        const railSameColor = Boolean(renderOpts.railSameColor);
         const darkMode = Boolean(renderOpts.darkMode);
         try {
           const tile = composeLetterTile(
@@ -405,8 +408,6 @@ export class GridEditorView {
             { letterId: letter.id, modifiers: [] },
             {
               dotMode: renderOpts.dotMode,
-              railMode: 'overlay',
-              railSameColor,
               darkMode,
               interGlyphGap: 1,
               showCaBase: true,
@@ -417,8 +418,6 @@ export class GridEditorView {
           );
           thumbWrap.innerHTML = renderTileSvg(tile, {
             dotMode: renderOpts.dotMode,
-            railMode: 'overlay',
-            railSameColor,
             darkMode,
             interGlyphGap: 1,
             showCaBase: true,
@@ -578,7 +577,7 @@ export class GridEditorView {
   private renderModifierThumbSvg(lib: GlyphLibrary, mod: ModifierPreset): string {
     const s = 4;
     const preview = composeModifierZonePreview(lib, mod);
-    const { rows, cols, railRow, placeholderStartCol, placeholderCols, cells } = preview;
+    const { rows, cols, chainRow, placeholderStartCol, placeholderCols, cells } = preview;
     const renderOpts = this.store.getState().renderOptions;
     const dark = Boolean(renderOpts.darkMode);
     const modColor = dark ? '#60a5fa' : '#0d47a1';
@@ -589,19 +588,11 @@ export class GridEditorView {
       if (!p || p.row < 0 || p.row >= rows || p.col < 0 || p.col >= cols) continue;
       shapes.push(cellPolygonSvg(shape, p.col * s, p.row * s, s, modColor));
     }
-    const railColor = renderOpts.railSameColor
-      ? dark
-        ? '#f1f5f9'
-        : '#000000'
-      : dark
-        ? '#64748b'
-        : '#78909c';
-    const railOpacity = renderOpts.railSameColor ? '0.95' : '0.35';
-    const bodyTop = Math.max(0, railRow - 4);
-    const bodyH = Math.max(1, railRow - bodyTop + 1);
+    const bodyTop = Math.max(0, chainRow - 2);
+    const bodyH = Math.min(rows - bodyTop, 5);
     return (
       `<svg aria-hidden="true" width="${cols * s}" height="${rows * s}" viewBox="0 0 ${cols * s} ${rows * s}">` +
-      `<rect x="0" y="${railRow * s}" width="${cols * s}" height="${s}" fill="${railColor}" fill-opacity="${railOpacity}"/>` +
+      `<rect x="0" y="${chainRow * s}" width="${cols * s}" height="${s}" fill="${modColor}" fill-opacity="0.14"/>` +
       `<rect x="${placeholderStartCol * s}" y="${bodyTop * s}" width="${placeholderCols * s}" height="${bodyH * s}" fill="${guideFill}" fill-opacity="0.28"/>` +
       `${shapes.join('')}</svg>`
     );
@@ -641,7 +632,7 @@ export class GridEditorView {
     } else if (skeleton && variant) {
       const rows = skeleton.rows ?? lib.gridConfig.rows;
       const cols = variant.cols ?? skeleton.defaultCols ?? lib.gridConfig.defaultCols;
-      modeBadge.textContent = `${cols}×${rows} · rail r${rows - lib.gridConfig.railRowOffsetFromBottom}`;
+      modeBadge.textContent = `${cols}×${rows} · chain r${getChainRow(rows)}`;
     }
 
     header.append(title, modeBadge);
@@ -714,27 +705,6 @@ export class GridEditorView {
           this.render();
         });
         layerGroup.appendChild(btn);
-      }
-
-      if (this.activeLayer === 'rail' && variant) {
-        const resetRailBtn = document.createElement('button');
-        resetRailBtn.type = 'button';
-        resetRailBtn.className = 'btn btn-sm';
-        resetRailBtn.textContent = 'Reset Rail';
-        resetRailBtn.disabled = variant.railCells === undefined;
-        resetRailBtn.title = 'Restore automatic full connector rail across railRow';
-        resetRailBtn.addEventListener('click', () => {
-          if (!skeleton || !variant) return;
-          const nextLib = structuredClone(lib);
-          const targetSkel = nextLib.skeletons.find((s) => s.id === skeleton.id);
-          const targetVar = targetSkel?.variants.find((v) => v.id === variant.id);
-          if (targetVar) {
-            delete targetVar.railCells;
-            this.store.commitLibrary(nextLib);
-            this.announce('Reset variant railCells to automatic default');
-          }
-        });
-        layerGroup.appendChild(resetRailBtn);
       }
 
       toolbar1.appendChild(layerGroup);
@@ -947,8 +917,8 @@ export class GridEditorView {
 
     const guidesGroup = document.createElement('div');
     guidesGroup.className = 'tool-group';
-    const railRowNum = lib.gridConfig.rows - lib.gridConfig.railRowOffsetFromBottom;
-    const subStartRowNum = railRowNum + 1;
+    const chainRowNum = getChainRow(lib.gridConfig.rows);
+    const subStartRowNum = Math.max(0, lib.gridConfig.rows - 2);
     const subLastRowNum = lib.gridConfig.rows - 1;
     const subLabel =
       subStartRowNum < subLastRowNum
@@ -958,7 +928,7 @@ export class GridEditorView {
       ...(this.sidebarTab === 'letters'
         ? [{ key: 'tickLane' as const, label: 'Col 0 Ticks' }]
         : []),
-      { key: 'railLane', label: `Row ${railRowNum} Rail` },
+      { key: 'chainLane', label: `Row ${chainRowNum} Chain` },
       { key: 'subBaseline', label: subLabel },
       { key: 'gridLines', label: 'Grid' },
     ];
@@ -975,19 +945,6 @@ export class GridEditorView {
       lbl.append(cb, document.createTextNode(g.label));
       guidesGroup.appendChild(lbl);
     }
-
-    const railSameLbl = document.createElement('label');
-    railSameLbl.className = 'checkbox-label';
-    railSameLbl.title =
-      'Render the connector rail in the same ink color as glyph pixels (always #000000 in clean exports)';
-    const railSameCb = document.createElement('input');
-    railSameCb.type = 'checkbox';
-    railSameCb.checked = Boolean(this.store.getState().renderOptions.railSameColor);
-    railSameCb.addEventListener('change', () => {
-      this.store.updateRenderOptions({ railSameColor: railSameCb.checked });
-    });
-    railSameLbl.append(railSameCb, document.createTextNode('Rail = Ink'));
-    guidesGroup.appendChild(railSameLbl);
 
     toolbar2.appendChild(guidesGroup);
     body.appendChild(toolbar2);
@@ -1013,11 +970,6 @@ export class GridEditorView {
     const renderOpts = this.store.getState().renderOptions;
     const dark = Boolean(renderOpts.darkMode);
     const inkColor = dark ? '#f1f5f9' : '#000000';
-    const railLegendColor = renderOpts.railSameColor
-      ? inkColor
-      : dark
-        ? '#64748b'
-        : '#78909c';
     const modLegendColor = dark ? '#60a5fa' : '#0d47a1';
     const hlLegendColor = dark ? '#f87171' : '#c62828';
     const legend = document.createElement('div');
@@ -1026,7 +978,6 @@ export class GridEditorView {
       `<span>Left-drag: paint (${this.eraseToolActive ? 'Erase' : this.activeBrush}) · Right-drag: erase</span>` +
       `<span class="tool-group">` +
       `<span class="legend-swatch"><span class="swatch-box" style="background:${inkColor}"></span>Skeleton</span>` +
-      `<span class="legend-swatch"><span class="swatch-box" style="background:${railLegendColor}"></span>Rail</span>` +
       `<span class="legend-swatch"><span class="swatch-box" style="background:${modLegendColor}"></span>Dots/Mod</span>` +
       `<span class="legend-swatch"><span class="swatch-box" style="background:${hlLegendColor}"></span>Highlight</span>` +
       `</span>`;
@@ -1073,8 +1024,8 @@ export class GridEditorView {
           lib.gridConfig.defaultCols,
         )
       : (variant?.cols ?? skeleton?.defaultCols ?? lib.gridConfig.defaultCols);
-    const railRow = rows - lib.gridConfig.railRowOffsetFromBottom;
-    const subStartRow = railRow >= 0 ? railRow + 1 : rows - 1;
+    const chainRow = getChainRow(rows);
+    const subStartRow = Math.max(0, rows - 2);
 
     const width = cols * s;
     const height = rows * s;
@@ -1100,8 +1051,8 @@ export class GridEditorView {
       );
     }
     if (isModMode && cols > 0) {
-      const bodyTop = Math.max(0, railRow - 4);
-      const bodyRows = Math.max(1, railRow - bodyTop + 1);
+      const bodyTop = Math.max(0, chainRow - 2);
+      const bodyRows = Math.min(rows - bodyTop, 5);
       if (this.selectedModifierZone === 'left') {
         parts.push(
           `<line x1="${width - 2}" y1="0" x2="${width - 2}" y2="${height}" stroke="${accentColor}" stroke-width="4" stroke-opacity="0.7" pointer-events="none"/>`,
@@ -1116,37 +1067,18 @@ export class GridEditorView {
         );
       }
     }
-    if (this.zones.railLane && railRow >= 0 && railRow < rows) {
+    if (this.zones.chainLane && chainRow >= 0 && chainRow < rows) {
       parts.push(
-        `<rect x="0" y="${railRow * s}" width="${width}" height="${s}" fill="${accentColor}" fill-opacity="${dark ? '0.13' : '0.09'}" pointer-events="none"/>`,
+        `<rect x="0" y="${chainRow * s}" width="${width}" height="${s}" fill="${accentColor}" fill-opacity="${dark ? '0.13' : '0.09'}" pointer-events="none"/>`,
       );
     }
-    if (this.zones.subBaseline && subStartRow >= 0 && subStartRow < rows) {
+    if (this.zones.subBaseline && subStartRow < rows) {
       parts.push(
         `<rect x="0" y="${subStartRow * s}" width="${width}" height="${(rows - subStartRow) * s}" fill="${subTintColor}" fill-opacity="${dark ? '0.12' : '0.08'}" pointer-events="none"/>`,
       );
     }
 
-    const railSameColor = Boolean(renderOpts.railSameColor);
-    const defaultRailFill = railSameColor ? inkColor : dark ? '#64748b' : '#78909c';
-    const bakedRailFill = railSameColor ? inkColor : dark ? '#94a3b8' : '#334155';
-
     if (isModMode && modifier) {
-      // Show subtle default rail reference
-      if (railRow >= 0 && railRow < rows) {
-        for (let c = 0; c < cols; c += 1) {
-          parts.push(
-            cellPolygonSvg(
-              'full',
-              c * s,
-              railRow * s,
-              s,
-              defaultRailFill,
-              railSameColor ? 0.95 : 0.25,
-            ),
-          );
-        }
-      }
       const zoneCells = getModifierZoneCells(modifier, this.selectedModifierZone);
       for (const [k, shape] of Object.entries(zoneCells)) {
         const p = parseCellKey(k);
@@ -1154,39 +1086,6 @@ export class GridEditorView {
         parts.push(cellPolygonSvg(shape, p.col * s, p.row * s, s, accentColor, 0.9));
       }
     } else if (letter && skeleton && variant) {
-      // Rail layer
-      if (variant.railCells === undefined) {
-        if (railRow >= 0 && railRow < rows) {
-          for (let c = 0; c < cols; c += 1) {
-            parts.push(
-              cellPolygonSvg(
-                'full',
-                c * s,
-                railRow * s,
-                s,
-                defaultRailFill,
-                railSameColor ? 0.95 : this.activeLayer === 'rail' ? 0.85 : 0.45,
-              ),
-            );
-          }
-        }
-      } else {
-        for (const [k, shape] of Object.entries(variant.railCells)) {
-          const p = parseCellKey(k);
-          if (!p || p.row < 0 || p.row >= rows || p.col < 0 || p.col >= cols) continue;
-          parts.push(
-            cellPolygonSvg(
-              shape,
-              p.col * s,
-              p.row * s,
-              s,
-              bakedRailFill,
-              railSameColor ? 0.95 : this.activeLayer === 'rail' ? 0.9 : 0.55,
-            ),
-          );
-        }
-      }
-
       // Skeleton layer
       for (const [k, shape] of Object.entries(variant.cells)) {
         const p = parseCellKey(k);
@@ -1411,32 +1310,6 @@ export class GridEditorView {
         }
       } else if (dotKey in letter.dots) {
         delete letter.dots[dotKey];
-        this.dragDirty = true;
-      }
-    } else if (this.activeLayer === 'rail') {
-      // CRITICAL INVARIANT: Initialize railCells across 0 .. baseCols - 1 at railRow if undefined
-      if (variant.railCells === undefined) {
-        const rows = skeleton.rows ?? lib.gridConfig.rows;
-        const railRow = rows - lib.gridConfig.railRowOffsetFromBottom;
-        const baseCols =
-          variant.cols ?? skeleton.defaultCols ?? lib.gridConfig.defaultCols;
-        const initialized: CellMap = {};
-        if (railRow >= 0 && railRow < rows) {
-          for (let c = 0; c < baseCols; c += 1) {
-            initialized[cellKey(railRow, c)] = 'full';
-          }
-        }
-        variant.railCells = initialized;
-        this.dragDirty = true;
-      }
-
-      if (this.dragMode === 'paint') {
-        if (variant.railCells[key] !== this.activeBrush) {
-          variant.railCells[key] = this.activeBrush;
-          this.dragDirty = true;
-        }
-      } else if (key in variant.railCells) {
-        delete variant.railCells[key];
         this.dragDirty = true;
       }
     } else if (this.activeLayer === 'highlights') {

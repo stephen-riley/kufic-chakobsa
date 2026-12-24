@@ -112,7 +112,7 @@ function renderCellMapShapes(
 function renderGridGuides(
   rows: number,
   cols: number,
-  railRow: number,
+  chainRow: number,
   s: number,
   offsetX: number,
   offsetY: number,
@@ -138,14 +138,14 @@ function renderGridGuides(
     }
   }
 
-  if (railRow >= 0 && railRow < rows) {
+  if (chainRow >= 0 && chainRow < rows) {
     parts.push(
-      `<rect x="${fmt(offsetX)}" y="${fmt(offsetY + railRow * s)}" width="${fmt(width)}" height="${fmt(s)}" fill="${accentFill}" fill-opacity="${darkMode ? '0.12' : '0.08'}" />`,
+      `<rect x="${fmt(offsetX)}" y="${fmt(offsetY + chainRow * s)}" width="${fmt(width)}" height="${fmt(s)}" fill="${accentFill}" fill-opacity="${darkMode ? '0.12' : '0.08'}" />`,
     );
   }
 
-  const subStartRow = railRow >= 0 ? railRow + 1 : rows - 1;
-  if (subStartRow >= 0 && subStartRow < rows) {
+  const subStartRow = Math.max(0, rows - 2);
+  if (subStartRow < rows) {
     parts.push(
       `<rect x="${fmt(offsetX)}" y="${fmt(offsetY + subStartRow * s)}" width="${fmt(width)}" height="${fmt((rows - subStartRow) * s)}" fill="${subFill}" fill-opacity="${darkMode ? '0.12' : '0.08'}" />`,
     );
@@ -169,7 +169,7 @@ function renderGridGuides(
 }
 
 interface LayerColors {
-  rail: string;
+  chain: string;
   skeleton: string;
   dots: string;
   modifiers: string;
@@ -179,7 +179,7 @@ interface LayerColors {
 function getLayerColors(options: RenderOptions): LayerColors {
   if (options.monochromeClean) {
     return {
-      rail: '#000000',
+      chain: '#000000',
       skeleton: '#000000',
       dots: '#000000',
       modifiers: '#000000',
@@ -189,11 +189,7 @@ function getLayerColors(options: RenderOptions): LayerColors {
   if (options.darkMode) {
     const ink = '#f1f5f9';
     return {
-      rail: options.railSameColor
-        ? ink
-        : options.railMode === 'baked'
-          ? '#94a3b8'
-          : '#64748b',
+      chain: options.chainSameColor ? ink : '#64748b',
       skeleton: ink,
       dots: ink,
       modifiers: '#60a5fa',
@@ -201,11 +197,7 @@ function getLayerColors(options: RenderOptions): LayerColors {
     };
   }
   return {
-    rail: options.railSameColor
-      ? '#000000'
-      : options.railMode === 'baked'
-        ? '#334155'
-        : '#78909c',
+    chain: options.chainSameColor ? '#000000' : '#78909c',
     skeleton: '#000000',
     dots: '#000000',
     modifiers: '#0d47a1',
@@ -245,7 +237,7 @@ export function renderTileInnerGroups(
       renderGridGuides(
         tile.rows,
         tile.cols,
-        tile.railRow,
+        tile.chainRow,
         s,
         offsetX,
         offsetY,
@@ -254,9 +246,6 @@ export function renderTileInnerGroups(
       ),
     );
   }
-
-  const railShapes = renderCellMapShapes(tile.layers.rail, s, offsetX, offsetY, colors.rail);
-  groups.push(`<g data-layer="rail">${railShapes.join('')}</g>`);
 
   const skeletonShapes = renderCellMapShapes(
     tile.layers.skeleton,
@@ -323,7 +312,7 @@ function renderLinearInnerGroups(layout: LinearLayout, options: RenderOptions): 
       renderGridGuides(
         layout.rows,
         layout.totalCols,
-        layout.railRow,
+        layout.chainRow,
         s,
         0,
         0,
@@ -333,7 +322,7 @@ function renderLinearInnerGroups(layout: LinearLayout, options: RenderOptions): 
     );
   }
 
-  const railShapes: string[] = [];
+  const chainShapes: string[] = [];
   const skeletonShapes: string[] = [];
   const dotShapes: string[] = [];
   const modifierShapes: string[] = [];
@@ -341,7 +330,6 @@ function renderLinearInnerGroups(layout: LinearLayout, options: RenderOptions): 
 
   for (const placed of layout.placed) {
     const ox = placed.xCol * s;
-    railShapes.push(...renderCellMapShapes(placed.tile.layers.rail, s, ox, 0, colors.rail));
     skeletonShapes.push(
       ...renderCellMapShapes(placed.tile.layers.skeleton, s, ox, 0, colors.skeleton),
     );
@@ -366,9 +354,9 @@ function renderLinearInnerGroups(layout: LinearLayout, options: RenderOptions): 
     }
   }
 
-  railShapes.push(...renderCellMapShapes(layout.railBridges, s, 0, 0, colors.rail));
+  chainShapes.push(...renderCellMapShapes(layout.chainBridges, s, 0, 0, colors.chain));
 
-  groups.push(`<g data-layer="rail">${railShapes.join('')}</g>`);
+  groups.push(`<g data-layer="chain">${chainShapes.join('')}</g>`);
   groups.push(`<g data-layer="skeleton">${skeletonShapes.join('')}</g>`);
   groups.push(`<g data-layer="dots">${dotShapes.join('')}</g>`);
   groups.push(`<g data-layer="modifiers">${modifierShapes.join('')}</g>`);
@@ -439,8 +427,8 @@ export function renderFrameSvg(frame: FrameLayout, options: RenderOptions): stri
       );
     }
 
-    const railShapes = renderCellMapShapes(corner.cells, s, 0, 0, colors.rail);
-    cornerParts.push(`<g data-layer="rail">${railShapes.join('')}</g>`);
+    const chainShapes = renderCellMapShapes(corner.cells, s, 0, 0, colors.chain);
+    cornerParts.push(`<g data-layer="chain">${chainShapes.join('')}</g>`);
 
     parts.push(
       `<g data-frame-corner="${corner.corner}" transform="translate(${fmt(cx)}, ${fmt(cy)})">${cornerParts.join('')}</g>`,

@@ -26,8 +26,9 @@ export function parseCellKey(key: string): { row: number; col: number } | null {
 export interface GridConfig {
   rows: GridRows;
   defaultCols: number;
-  railRowOffsetFromBottom: number;
   defaultGapCols: number;
+  /** Deprecated legacy field retained optionally for importing older JSON exports */
+  railRowOffsetFromBottom?: number;
 }
 
 export interface SkeletonVariant {
@@ -35,6 +36,7 @@ export interface SkeletonVariant {
   name: string;
   cols?: number;
   cells: CellMap;
+  /** Deprecated legacy field retained optionally for importing older JSON exports */
   railCells?: CellMap;
   highlightCells?: CellMap;
   flagged?: boolean;
@@ -105,17 +107,15 @@ export interface GlyphLibrary {
 
 export type DotDisplayMode = 'normal' | 'minimized' | 'hidden';
 
-export type RailDisplayMode = 'overlay' | 'baked' | 'hidden';
-
 export type SpecimenFilter = 'all' | 'flagged' | 'shared' | 'variants';
 
 export interface RenderOptions {
   dotMode: DotDisplayMode;
-  railMode: RailDisplayMode;
-  railSameColor?: boolean;
+  showChain?: boolean;
+  chainSameColor?: boolean;
   darkMode?: boolean;
   proportional?: boolean;
-  interGlyphGap: 0 | 1 | 2;
+  interGlyphGap: 0 | 1 | 2 | 3;
   showCaBase?: boolean;
   showGuides?: boolean;
   showHighlights?: boolean;
@@ -139,13 +139,12 @@ export interface ClusterUnit {
 export interface ComposedTile {
   rows: number;
   cols: number;
-  railRow: number;
+  chainRow: number;
   token: PhraseToken;
   letter: LetterEntry;
   skeleton: SkeletonSet;
   variant: SkeletonVariant;
   layers: {
-    rail: CellMap;
     skeleton: CellMap;
     dots: CellMap;
     modifiers: CellMap;
@@ -163,9 +162,9 @@ export interface PlacedGlyph {
 export interface LinearLayout {
   rows: number;
   totalCols: number;
-  railRow: number;
+  chainRow: number;
   placed: PlacedGlyph[];
-  railBridges: CellMap;
+  chainBridges: CellMap;
 }
 
 export type FrameSide = 'top' | 'right' | 'bottom' | 'left';
@@ -177,8 +176,8 @@ export interface CornerStub {
   x: number;
   y: number;
   size: number;
-  railEntrySide: FrameSide;
-  railExitSide: FrameSide;
+  chainEntrySide: FrameSide;
+  chainExitSide: FrameSide;
   cells: CellMap;
 }
 

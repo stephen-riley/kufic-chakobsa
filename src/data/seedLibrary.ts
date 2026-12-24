@@ -6,7 +6,6 @@ export const seedLibrary: GlyphLibrary = {
   gridConfig: {
     rows: 9,
     defaultCols: 9,
-    railRowOffsetFromBottom: 3,
     defaultGapCols: 1,
   },
   skeletons: [

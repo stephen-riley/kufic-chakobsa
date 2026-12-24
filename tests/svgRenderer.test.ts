@@ -16,7 +16,7 @@ import {
 
 const defaultOpts: RenderOptions = {
   dotMode: 'normal',
-  railMode: 'overlay',
+  showChain: true,
   interGlyphGap: 1,
   showCaBase: false,
   showGuides: true,
@@ -92,14 +92,28 @@ describe('SVG renderer', () => {
       { letterId: 'j', variantId: 'extended', modifiers: ['i'] },
       defaultOpts,
     );
-    const svg = renderTileSvg(tile, defaultOpts);
+    const tileSvg = renderTileSvg(tile, defaultOpts);
 
-    const layers = ['guides', 'rail', 'skeleton', 'dots', 'modifiers', 'highlights'];
+    const tileLayers = ['guides', 'skeleton', 'dots', 'modifiers', 'highlights'];
     let lastIndex = -1;
-    for (const layer of layers) {
-      const idx = svg.indexOf(`<g data-layer="${layer}">`);
+    for (const layer of tileLayers) {
+      const idx = tileSvg.indexOf(`<g data-layer="${layer}">`);
       expect(idx).toBeGreaterThan(lastIndex);
       lastIndex = idx;
+    }
+
+    const linearLayout = composeLinearPhrase(
+      lib,
+      parsePhrase('E j@extended:i'),
+      defaultOpts,
+    );
+    const linearSvg = renderLinearSvg(linearLayout, defaultOpts);
+    const linearLayers = ['guides', 'chain', 'skeleton', 'dots', 'modifiers', 'highlights'];
+    let lastLinearIdx = -1;
+    for (const layer of linearLayers) {
+      const idx = linearSvg.indexOf(`<g data-layer="${layer}">`);
+      expect(idx).toBeGreaterThan(lastLinearIdx);
+      lastLinearIdx = idx;
     }
   });
 
@@ -210,18 +224,18 @@ describe('SVG renderer', () => {
     );
   });
 
-  it('renders rail in #000000 when railSameColor is true while preserving guides and modifiers', () => {
+  it('renders chain links in #000000 when chainSameColor is true while preserving guides and modifiers', () => {
     const lib = createSeedLibrary();
     const layout = composeLinearPhrase(lib, parsePhrase('E l:i'), {
       ...defaultOpts,
-      railSameColor: true,
+      chainSameColor: true,
     });
-    const svg = renderLinearSvg(layout, { ...defaultOpts, railSameColor: true });
-    const railGroupMatch = /<g data-layer="rail">([\s\S]*?)<\/g>/.exec(svg);
-    expect(railGroupMatch).not.toBeNull();
-    const railFills = [...railGroupMatch![1]!.matchAll(/fill="([^"]+)"/g)].map((m) => m[1]);
-    expect(railFills.length).toBeGreaterThan(0);
-    expect(railFills.every((f) => f === '#000000')).toBe(true);
+    const svg = renderLinearSvg(layout, { ...defaultOpts, chainSameColor: true });
+    const chainGroupMatch = /<g data-layer="chain">([\s\S]*?)<\/g>/.exec(svg);
+    expect(chainGroupMatch).not.toBeNull();
+    const chainFills = [...chainGroupMatch![1]!.matchAll(/fill="([^"]+)"/g)].map((m) => m[1]);
+    expect(chainFills.length).toBeGreaterThan(0);
+    expect(chainFills.every((f) => f === '#000000')).toBe(true);
     expect(svg).toContain('data-layer="guides"');
     expect(svg).toContain('fill="#0d47a1"');
   });
@@ -231,12 +245,12 @@ describe('SVG renderer', () => {
     const layout = composeLinearPhrase(lib, parsePhrase('E l:i'), {
       ...defaultOpts,
       darkMode: true,
-      railSameColor: true,
+      chainSameColor: true,
     });
     const darkSvg = renderLinearSvg(layout, {
       ...defaultOpts,
       darkMode: true,
-      railSameColor: true,
+      chainSameColor: true,
     });
     expect(darkSvg).toContain('fill="#f1f5f9"');
     expect(darkSvg).toContain('fill="#60a5fa"');
@@ -245,7 +259,7 @@ describe('SVG renderer', () => {
     const cleanFromDark = renderLinearSvg(layout, {
       ...defaultOpts,
       darkMode: true,
-      railSameColor: true,
+      chainSameColor: true,
       monochromeClean: true,
     });
     const cleanFills = [...cleanFromDark.matchAll(/fill="([^"]+)"/g)].map((m) => m[1]);

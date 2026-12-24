@@ -12,7 +12,6 @@ import {
   type DotDisplayMode,
   type GlyphLibrary,
   type ModifierPreset,
-  type RailDisplayMode,
   type RenderOptions,
   type SpecimenFilter,
 } from '../model/types';
@@ -40,34 +39,26 @@ function parseSvgDimensions(svg: string): { width: number; height: number } {
 function renderModifierPreviewSvg(
   lib: GlyphLibrary,
   mod: ModifierPreset,
-  railSameColor = false,
   darkMode = false,
 ): string {
   const s = 13;
   const preview = composeModifierZonePreview(lib, mod);
-  const { rows, cols, railRow, placeholderStartCol, placeholderCols, cells } = preview;
+  const { rows, cols, chainRow, placeholderStartCol, placeholderCols, cells } = preview;
   const w = cols * s;
   const h = rows * s;
 
-  const railFill = railSameColor
-    ? darkMode
-      ? '#f1f5f9'
-      : '#000000'
-    : darkMode
-      ? '#64748b'
-      : '#78909c';
   const skelGuideStroke = darkMode ? '#475569' : '#94a3b8';
   const skelGuideFill = darkMode ? '#334155' : '#cbd5e1';
   const gridLine = darkMode ? '#2b3648' : '#e2e6ea';
   const modFill = darkMode ? '#60a5fa' : '#0d47a1';
 
   const parts: string[] = [];
-  // Subtle grid, rail & placeholder glyph box context
+  // Subtle grid, center-row chain centerline & placeholder glyph box context
   parts.push(
-    `<rect x="0" y="${railRow * s}" width="${w}" height="${s}" fill="${railFill}" fill-opacity="${railSameColor ? '0.95' : '0.28'}"/>`,
+    `<rect x="0" y="${chainRow * s}" width="${w}" height="${s}" fill="${modFill}" fill-opacity="${darkMode ? '0.12' : '0.08'}"/>`,
   );
-  const bodyTopRow = Math.max(0, railRow - 4);
-  const bodyRows = Math.max(1, railRow - bodyTopRow + 1);
+  const bodyTopRow = Math.max(0, chainRow - 2);
+  const bodyRows = Math.min(rows - bodyTopRow, 5);
   parts.push(
     `<rect x="${placeholderStartCol * s + 1}" y="${bodyTopRow * s + 1}" width="${placeholderCols * s - 2}" height="${bodyRows * s - 2}" fill="${skelGuideFill}" fill-opacity="0.18" stroke="${skelGuideStroke}" stroke-width="1" stroke-dasharray="3 2"/>`,
   );
@@ -246,28 +237,6 @@ export class SpecimenView {
     dotsField.append(dotsLbl, dotsSelect);
     leftControls.appendChild(dotsField);
 
-    // Global Rail mode
-    const railField = document.createElement('div');
-    railField.className = 'inline-field';
-    const railLbl = document.createElement('label');
-    railLbl.htmlFor = 'specimen-rail-select';
-    railLbl.textContent = 'Rail';
-    const railSelect = document.createElement('select');
-    railSelect.id = 'specimen-rail-select';
-    railSelect.className = 'select';
-    for (const m of ['overlay', 'baked', 'hidden'] as RailDisplayMode[]) {
-      const opt = document.createElement('option');
-      opt.value = m;
-      opt.textContent = m.charAt(0).toUpperCase() + m.slice(1);
-      opt.selected = renderOptions.railMode === m;
-      railSelect.appendChild(opt);
-    }
-    railSelect.addEventListener('change', () => {
-      this.store.updateRenderOptions({ railMode: railSelect.value as RailDisplayMode });
-    });
-    railField.append(railLbl, railSelect);
-    leftControls.appendChild(railField);
-
     // Guides toggle
     const guidesLbl = document.createElement('label');
     guidesLbl.className = 'checkbox-label';
@@ -279,20 +248,6 @@ export class SpecimenView {
     });
     guidesLbl.append(guidesCb, document.createTextNode('Guides'));
     leftControls.appendChild(guidesLbl);
-
-    // Rail = Ink toggle
-    const blackRailLbl = document.createElement('label');
-    blackRailLbl.className = 'checkbox-label';
-    blackRailLbl.title =
-      'Render the connector rail in the same ink color as glyph pixels (always #000000 in clean exports)';
-    const blackRailCb = document.createElement('input');
-    blackRailCb.type = 'checkbox';
-    blackRailCb.checked = Boolean(renderOptions.railSameColor);
-    blackRailCb.addEventListener('change', () => {
-      this.store.updateRenderOptions({ railSameColor: blackRailCb.checked });
-    });
-    blackRailLbl.append(blackRailCb, document.createTextNode('Rail = Ink'));
-    leftControls.appendChild(blackRailLbl);
 
     // Export controls
     const exportControls = document.createElement('div');
@@ -670,7 +625,6 @@ export class SpecimenView {
       svgWrap.innerHTML = renderModifierPreviewSvg(
         lib,
         mod,
-        Boolean(renderOptions.railSameColor),
         Boolean(renderOptions.darkMode),
       );
 
