@@ -36,7 +36,8 @@ function getLetter(lib: GlyphLibrary, id: string) {
 describe('skeletonSets pure domain operations', () => {
   it('getLettersForSkeleton returns all letters sharing a skeleton ID', () => {
     const lib = createSeedLibrary();
-    expect(getLettersForSkeleton(lib, 'rasm-ch-h-j').map((l) => l.id)).toEqual(['ch', 'h', 'j']);
+    expect(getLettersForSkeleton(lib, 'rasm-ch-h-j').map((l) => l.id)).toEqual(['ch', 'h']);
+    expect(getLettersForSkeleton(lib, 'j-base').map((l) => l.id)).toEqual(['j']);
     expect(getLettersForSkeleton(lib, 'rasm-b-f').map((l) => l.id)).toEqual(['b', 'f']);
     expect(getLettersForSkeleton(lib, 'rasm-s-sh').map((l) => l.id)).toEqual(['s', 'sh']);
     expect(getLettersForSkeleton(lib, 'rasm-d-dh').map((l) => l.id)).toEqual(['d', 'dh']);
@@ -49,14 +50,11 @@ describe('skeletonSets pure domain operations', () => {
   describe('combineLetters', () => {
     it('combines separate letters onto a base skeleton, preserves dots, propagates shared edits, and prunes orphans', () => {
       let lib = createSeedLibrary();
-      // Start with ch, h, j on separate skeletons by uncombining h and ch first
+      // Start with ch, h, j on separate skeletons by uncombining h first (j is already on j-base)
       lib = uncombineLetter(lib, 'h');
-      lib = uncombineLetter(lib, 'ch');
 
       const hForkId = getLetter(lib, 'h').skeletonId;
-      const chForkId = getLetter(lib, 'ch').skeletonId;
       expect(hForkId).not.toBe('rasm-ch-h-j');
-      expect(chForkId).not.toBe('rasm-ch-h-j');
 
       // Give h an incompatible defaultVariantId and a variant dot offset to check preservation/cleanup
       const hLetter = getLetter(lib, 'h');
@@ -78,7 +76,7 @@ describe('skeletonSets pure domain operations', () => {
         '4,2': 'full',
       });
       expect(getLetter(combined, 'h').dots).toEqual({});
-      expect(getLetter(combined, 'j').dots).toEqual({ '2,3': 'full' });
+      expect(getLetter(combined, 'j').dots).toEqual({ '0,3': 'full' });
       expect(getLetter(combined, 'h').dotOffsetsByVariant).toEqual({
         default: { dRow: 0, dCol: 1 },
       });
@@ -86,7 +84,7 @@ describe('skeletonSets pure domain operations', () => {
 
       // Orphaned skeletons pruned
       expect(combined.skeletons.some((s) => s.id === hForkId)).toBe(false);
-      expect(combined.skeletons.some((s) => s.id === chForkId)).toBe(false);
+      expect(combined.skeletons.some((s) => s.id === 'j-base')).toBe(false);
 
       // Shared edit on base skeleton is seen by all combined letters
       const sharedSkeleton = getSkeleton(combined, 'rasm-ch-h-j');
@@ -125,7 +123,7 @@ describe('skeletonSets pure domain operations', () => {
 
       const forked = uncombineLetter(lib, 'ch');
 
-      expect(getLettersForSkeleton(forked, 'rasm-ch-h-j').map((l) => l.id)).toEqual(['h', 'j']);
+      expect(getLettersForSkeleton(forked, 'rasm-ch-h-j').map((l) => l.id)).toEqual(['h']);
       const ch = getLetter(forked, 'ch');
       expect(ch.skeletonId).not.toBe('rasm-ch-h-j');
       expect(getLettersForSkeleton(forked, ch.skeletonId).map((l) => l.id)).toEqual(['ch']);
@@ -267,8 +265,7 @@ describe('skeletonSets pure domain operations', () => {
     const snapshot = structuredClone(lib);
 
     const s1 = uncombineLetter(lib, 'ch');
-    const s2 = uncombineLetter(s1, 'h');
-    combineLetters(s2, ['ch', 'h', 'j'], 'rasm-ch-h-j');
+    combineLetters(s1, ['ch', 'h'], 'rasm-ch-h-j');
     addVariant(lib, 'rasm-l', 'Extra', 'tall-arch');
     duplicateVariant(lib, 'rasm-l', 'tall-arch', 'Tall Copy');
     renameVariant(lib, 'rasm-l', 'tall-arch', 'Renamed Tall');
@@ -282,16 +279,16 @@ describe('skeletonSets pure domain operations', () => {
   describe('horizontal symbol & modifier shift', () => {
     it('shifts skeleton, dots, and highlights left/right and prevents clipping at edges', () => {
       const lib = createSeedLibrary();
-      // rasm-e starts at col 1 ('2,1', '5,1') and ends at col 4 ('0,4'..'2,4')
+      // rasm-e starts at col 1 ('3,1') and ends at col 4 ('1,4', '2,4', '3,4')
       expect(canShiftSymbolHorizontal(lib, 'rasm-e', 'default', -1)).toBe(true);
       expect(canShiftSymbolHorizontal(lib, 'rasm-e', 'default', 1)).toBe(true);
 
       const shiftedLeft = shiftSymbolHorizontal(lib, 'rasm-e', 'default', -1);
       const eSkel = getSkeleton(shiftedLeft, 'rasm-e').variants[0]!;
-      expect(eSkel.cells['0,2']).toBe('full');
-      expect(eSkel.cells['0,3']).toBe('full');
-      expect(eSkel.cells['1,1']).toBe('full');
-      expect(eSkel.cells['2,0']).toBe('full');
+      expect(eSkel.cells['1,2']).toBe('full');
+      expect(eSkel.cells['1,3']).toBe('full');
+      expect(eSkel.cells['2,1']).toBe('full');
+      expect(eSkel.cells['3,0']).toBe('full');
       // Now at col 0, further left shift is blocked
       expect(canShiftSymbolHorizontal(shiftedLeft, 'rasm-e', 'default', -1)).toBe(false);
       expect(() => shiftSymbolHorizontal(shiftedLeft, 'rasm-e', 'default', -1)).toThrow();

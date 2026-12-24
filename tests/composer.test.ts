@@ -76,8 +76,8 @@ describe('composition engine', () => {
 
     const nIi = composeLetterTile(lib, { letterId: 'n', modifiers: ['ii'] }, baseOpts);
     expect(nIi.cols).toBe(10); // 7 + 3
-    expect(nIi.layers.modifiers['0,7']).toBe('full');
-    expect(nIi.layers.modifiers['0,9']).toBe('bl');
+    expect(nIi.layers.modifiers['1,7']).toBe('full');
+    expect(nIi.layers.modifiers['1,9']).toBe('bl');
     expect(nIi.layers.modifiers['6,8']).toBe('tl');
 
     const nAa = composeLetterTile(lib, { letterId: 'n', modifiers: ['aa'] }, baseOpts);
@@ -91,14 +91,14 @@ describe('composition engine', () => {
       baseOpts,
     );
     expect(jExtIi.cols).toBe(11);
-    expect(jExtIi.layers.modifiers['0,8']).toBe('full');
-    expect(jExtIi.layers.modifiers['0,10']).toBe('bl');
+    expect(jExtIi.layers.modifiers['1,8']).toBe('full');
+    expect(jExtIi.layers.modifiers['1,10']).toBe('bl');
 
     // EE has baseCols = 11 (defaultCols = 7), so mod col >= 7 shifts by +4
     const eeIi = composeLetterTile(lib, { letterId: 'EE', modifiers: ['ii'] }, baseOpts);
     expect(eeIi.cols).toBe(14);
-    expect(eeIi.layers.modifiers['0,11']).toBe('full');
-    expect(eeIi.layers.modifiers['0,13']).toBe('bl');
+    expect(eeIi.layers.modifiers['1,11']).toBe('full');
+    expect(eeIi.layers.modifiers['1,13']).toBe('bl');
   });
 
   it('suppresses dots on ! tokens (b!+s b!+sh) and applies dotOffsetsByVariant', () => {
@@ -119,8 +119,8 @@ describe('composition engine', () => {
     // dotOffsetsByVariant shifts dot coordinates and skips out-of-bounds shifted dots
     const j = lib.letters.find((l) => l.id === 'j')!;
     j.dotOffsetsByVariant = {
-      default: { dRow: -1, dCol: 2 },
-      extended: { dRow: 5, dCol: 0 }, // 2 + 5 = 7 >= 7 -> skipped
+      default: { dRow: 1, dCol: 2 },
+      extended: { dRow: 7, dCol: 0 }, // 0 + 7 = 7 >= 7 -> skipped
     };
     const jDefault = composeLetterTile(lib, { letterId: 'j', modifiers: [] }, baseOpts);
     expect(jDefault.layers.dots).toEqual({ '1,5': 'full' });
@@ -204,12 +204,11 @@ describe('composition engine', () => {
   it('filters out-of-bounds cells without clamping and throws on unknown letter or modifier', () => {
     const lib = createSeedLibrary();
     lib.gridConfig.rows = 5;
-    // y has cells at row 6 ('6,3', '6,4', '6,5') and row 5 ('5,5'), and rasm-ch-h-j has '5,5'
-    const yTile = composeLetterTile(lib, { letterId: 'y', modifiers: [] }, baseOpts);
-    expect(yTile.rows).toBe(5);
-    expect(yTile.layers.skeleton['6,3']).toBeUndefined();
-    expect(yTile.layers.skeleton['5,5']).toBeUndefined();
-    expect(yTile.layers.skeleton['4,5']).toBe('full');
+    // l has cells at row 5 ('5,1'..'5,4') and row 4 ('4,1'..'4,4'); j-base has '5,5' and '4,5'
+    const lTile = composeLetterTile(lib, { letterId: 'l', modifiers: [] }, baseOpts);
+    expect(lTile.rows).toBe(5);
+    expect(lTile.layers.skeleton['5,1']).toBeUndefined();
+    expect(lTile.layers.skeleton['4,1']).toBe('full');
 
     // Out-of-bounds dots at row 6 never clamp onto row 4
     const jLetter = lib.letters.find((l) => l.id === 'j')!;
@@ -424,13 +423,13 @@ describe('Gate 2 regression checks', () => {
     const lib = createSeedLibrary();
     const propOpts: RenderOptions = { ...baseOpts, proportional: true, interGlyphGap: 1 };
 
-    // l occupies cols 1..5 -> trims to 5 cols (0..4)
-    const lTile = composeLetterTile(lib, { letterId: 'l', modifiers: ['i'] }, propOpts);
-    expect(lTile.cols).toBe(5);
+    // l occupies cols 1..4 -> trims to 4 cols (0..3)
+    const lTile = composeLetterTile(lib, { letterId: 'l', modifiers: [] }, propOpts);
+    expect(lTile.cols).toBe(4);
     expect(lTile.layers.skeleton['1,0']).toBe('full');
     expect(lTile.layers.skeleton['1,3']).toBe('full');
     expect(lTile.layers.rail['5,0']).toBe('full');
-    expect(lTile.layers.rail['5,4']).toBe('full');
+    expect(lTile.layers.rail['5,3']).toBe('full');
 
     // t^3:a has ^3 in col 0 and t in cols 1..5 -> trims to 6 cols (0..5)
     const tGemTile = composeLetterTile(
@@ -444,8 +443,8 @@ describe('Gate 2 regression checks', () => {
     // y:ai l:i s+n:i dh# with proportional=true
     const layout = composeLinearPhrase(lib, parsePhrase('y:ai l:i s+n:i dh#'), propOpts);
     const [pYai, pL, pS, pN, pDh] = layout.placed;
-    expect(pYai!.tile.cols).toBe(5); // y (1..5) + ai (0,4 / 6,1..2)
-    expect(pL!.tile.cols).toBe(5); // l (1..5)
+    expect(pYai!.tile.cols).toBe(4); // y (1..4) + ai (6,1..2)
+    expect(pL!.tile.cols).toBe(5); // l (1..4) + i (6,4..5)
     expect(pS!.tile.cols).toBe(6); // s (1..6)
     expect(pN!.tile.cols).toBe(5); // n (1..5) + i (6,4..5)
     expect(pDh!.tile.cols).toBe(6); // dh (1..5) + # (6,5..6 / 4,6)
@@ -476,5 +475,34 @@ describe('Gate 2 regression checks', () => {
     // b!+s:a keeps ! dropDot on b
     expect(pB!.tile.layers.dots).toEqual({});
     expect(pS!.tile.token.modifiers).toEqual(['a']);
+  });
+
+  it('composes the standalone gem letter with 3 left dots and a vertical bar in proportional layout', () => {
+    const lib = createSeedLibrary();
+    const propOpts: RenderOptions = { ...baseOpts, proportional: true, interGlyphGap: 1 };
+
+    const gemTile = composeLetterTile(lib, { letterId: 'gem', modifiers: [] }, propOpts);
+    expect(gemTile.cols).toBe(3);
+    // 3 dots on col 0 (trimmed from col 2)
+    expect(gemTile.layers.dots).toEqual({
+      '0,0': 'full',
+      '2,0': 'full',
+      '4,0': 'full',
+    });
+    // Vertical bar on col 2 (trimmed from col 4) touching railRow 5
+    expect(gemTile.layers.skeleton).toEqual({
+      '0,2': 'full',
+      '1,2': 'full',
+      '2,2': 'full',
+      '3,2': 'full',
+      '4,2': 'full',
+      '5,2': 'full',
+    });
+
+    // Works seamlessly in a conjunct like gem+b:a
+    const layout = composeLinearPhrase(lib, parsePhrase('gem+b:a'), propOpts);
+    const [pGem, pB] = layout.placed;
+    expect(pGem!.tile.cols).toBe(3);
+    expect(pB!.xCol).toBe(3);
   });
 });

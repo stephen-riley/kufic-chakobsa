@@ -105,18 +105,18 @@ describe('SVG renderer', () => {
 
   it('supports dotMode normal, minimized (0.4x centered), and hidden', () => {
     const lib = createSeedLibrary();
-    // j dot is at '2,3' -> with cellSize = 20, origin (60, 40)
+    // j dot is at '0,3' -> with cellSize = 20, origin (60, 0)
     const tile = composeLetterTile(lib, { letterId: 'j', modifiers: [] }, defaultOpts);
 
     const normalSvg = renderTileSvg(tile, { ...defaultOpts, dotMode: 'normal' });
     expect(normalSvg).toContain(
-      '<g data-layer="dots"><rect x="60" y="40" width="20" height="20" fill="#000000" /></g>',
+      '<g data-layer="dots"><rect x="60" y="0" width="20" height="20" fill="#000000" /></g>',
     );
 
     const minSvg = renderTileSvg(tile, { ...defaultOpts, dotMode: 'minimized' });
-    // 0.4 * 20 = 8, offset = 0.3 * 20 = 6 -> (66, 46)
+    // 0.4 * 20 = 8, offset = 0.3 * 20 = 6 -> (66, 6)
     expect(minSvg).toContain(
-      '<g data-layer="dots"><rect x="66" y="46" width="8" height="8" fill="#000000" /></g>',
+      '<g data-layer="dots"><rect x="66" y="6" width="8" height="8" fill="#000000" /></g>',
     );
 
     const hiddenSvg = renderTileSvg(tile, { ...defaultOpts, dotMode: 'hidden' });
@@ -267,8 +267,8 @@ describe('SVG renderer', () => {
     expect(flaggedSvg).toContain('Tall Arch');
 
     const sharedSvg = renderSpecimenSvg(lib, defaultOpts, 'shared');
-    // b, f, ch, h, j, d, dh, g, k, r, z, s, sh, t, th = 15 letters
-    expect([...sharedSvg.matchAll(/data-specimen-item="/g)]).toHaveLength(15);
+    // b, f, ch, h, d, dh, g, k, r, z, s, sh, t, th = 14 letters (j is forked onto j-base)
+    expect([...sharedSvg.matchAll(/data-specimen-item="/g)]).toHaveLength(14);
 
     const variantsSvg = renderSpecimenSvg(lib, defaultOpts, 'variants');
     // rasm-ch-h-j (3*2=6) + rasm-s-sh (2*2=4) + rasm-d-dh (2*2=4) + rasm-l (1*2=2) = 16

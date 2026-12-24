@@ -24,6 +24,8 @@ const CHAKOBSA_REF_FILES: Record<string, string> = {
   v: 'v.png',
   y: 'y.png',
   z: 'z.png',
+  gem: 'geminate.png',
+  geminate: 'geminate.png',
 };
 
 const CHAKOBSA_MODIFIER_REF_FILES: Record<string, string> = {

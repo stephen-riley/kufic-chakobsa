@@ -62,13 +62,13 @@ Phrases are written strictly **Left-to-Right (LTR)** as space-separated clusters
 
 | Token Syntax | Meaning | Example |
 | :--- | :--- | :--- |
-| `letterId` | Letter key (`^[A-Za-z0-9_']+$`) | `E`, `l`, `dh`, `EE` |
-| `+` | `0`-gap conjunct join inside a cluster | `s+n:i`, `b!+s` |
+| `letterId` | Letter key (`^[A-Za-z0-9_']+$`) | `E`, `l`, `dh`, `EE`, `gem` |
+| `+` | `0`-gap conjunct join inside a cluster | `s+n:i`, `b!+s`, `gem+b:a` |
 | `!` | Suppress letter diacritic dots | `b!+s b!+sh` |
 | `@variantId` | Select skeleton variant | `l@tall-arch`, `j@extended` |
 | `:vowel` | Apply modifier (`a`, `aa`, `ai`, `e`, `au`, `o`, `i`, `ii`, `ia`, `iu`, `u`, `uu`, `ua`, `ui`) | `n:ii`, `l:i` |
 | `#` or `:#` | Apply word-final mark (`#`) | `dh#` |
-| `^3` | Apply 3-dot geminate doubling mark in `col 0` | `t^3:a` |
+| `^3` | Apply 3-dot geminate doubling mark in `col 0` (standalone letter `gem` also available) | `t^3:a` |
 
 - **Proportional Phrase Rendering & Conjuncts:** Letters and modifiers are edited on the full `7×7` grid, while the Phrase & Frame Composer renders proportionally by trimming empty leading/trailing columns per glyph (`1`-column gap between glyphs, `0`-column gap inside `+` conjuncts so adjacent consonants touch directly). Vowel modifiers inside a `+` conjunct apply only to the last consonant letter.
 - **Orthographic Base vs Bare Consonants:** Consonant letters display their bare consonant label (`B`, `Ch`, `D`, `Dh`, `J`, `L`, etc.; the inherent `a` is implied) in the Grid Editor and Specimen Sheet (`C-a Base` toggle). Phrase composition always uses `showCaBase: false` so bare consonants in phrases like `b!+s` or `dh#` remain unmarked unless `:a` is explicitly written.

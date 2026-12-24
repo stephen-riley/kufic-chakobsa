@@ -10,11 +10,12 @@ import {
   type RenderOptions,
 } from '../model/types';
 
-export const STORAGE_KEY = 'kufic-chakobsa.library.v4';
+export const STORAGE_KEY = 'kufic-chakobsa.library.v5';
 const LEGACY_STORAGE_KEYS = [
   'kufic-chakobsa.library.v1',
   'kufic-chakobsa.library.v2',
   'kufic-chakobsa.library.v3',
+  'kufic-chakobsa.library.v4',
 ];
 export const MAX_HISTORY = 50;
 
@@ -483,6 +484,18 @@ export class Store {
                 notes:
                   'Tests geminate d^3:aa, word-final m#, long sh:ii, and zero-gap n+t conjunct',
               });
+            }
+            if (
+              !loaded.letters.some((l) => l.id === 'gem') &&
+              !loaded.skeletons.some((s) => s.id === 'rasm-geminate')
+            ) {
+              const seed = createSeedLibrary();
+              const gemSkeleton = seed.skeletons.find((s) => s.id === 'rasm-geminate');
+              const gemLetter = seed.letters.find((l) => l.id === 'gem');
+              if (gemSkeleton && gemLetter) {
+                loaded.skeletons.push(gemSkeleton);
+                loaded.letters.push(gemLetter);
+              }
             }
             return loaded;
           }

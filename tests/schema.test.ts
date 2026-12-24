@@ -30,6 +30,12 @@ describe('glyph-library.schema.json validation', () => {
       const url = getReferenceGlyphUrl(id);
       expect(url, `Missing reference glyph URL for "${id}"`).not.toBeNull();
     }
+
+    const gemLetter = seedLibrary.letters.find((l) => l.id === 'gem');
+    expect(gemLetter).toBeDefined();
+    expect(gemLetter?.skeletonId).toBe('rasm-geminate');
+    expect(Object.keys(gemLetter?.dots ?? {})).toHaveLength(3);
+    expect(getReferenceGlyphUrl('gem', gemLetter?.baseLabel)).toBe('./chakobsa-ref/geminate.png');
   });
 
   it('includes all 14 Chakobsa vowel forms in document order, #, and single ^3 geminate', () => {
