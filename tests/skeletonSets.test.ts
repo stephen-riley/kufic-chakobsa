@@ -3,7 +3,9 @@ import { createSeedLibrary } from '../src/data/seedLibrary';
 import {
   addVariant,
   canShiftModifierHorizontal,
+  canShiftModifierVertical,
   canShiftSymbolHorizontal,
+  canShiftSymbolVertical,
   combineLetters,
   deleteVariant,
   duplicateVariant,
@@ -11,7 +13,9 @@ import {
   renameVariant,
   reorderVariants,
   shiftModifierHorizontal,
+  shiftModifierVertical,
   shiftSymbolHorizontal,
+  shiftSymbolVertical,
   toggleVariantFlag,
   uncombineLetter,
 } from '../src/model/skeletonSets';
@@ -276,22 +280,22 @@ describe('skeletonSets pure domain operations', () => {
     expect(lib).toEqual(snapshot);
   });
 
-  describe('horizontal symbol & modifier shift', () => {
+  describe('horizontal & vertical symbol & modifier shift', () => {
     it('shifts skeleton, dots, and highlights left/right and prevents clipping at edges', () => {
       const lib = createSeedLibrary();
-      // rasm-e starts at col 3 ('2,3'..'6,3') and ends at col 5 ('1,5'..'4,5')
+      // rasm-e starts at col 2 ('4,2': 'br') and ends at col 5 ('1,5'..'4,5')
       expect(canShiftSymbolHorizontal(lib, 'rasm-e', 'default', -1)).toBe(true);
       expect(canShiftSymbolHorizontal(lib, 'rasm-e', 'default', 1)).toBe(true);
 
       let shiftedLeft = lib;
-      for (let i = 0; i < 3; i += 1) {
+      for (let i = 0; i < 2; i += 1) {
         shiftedLeft = shiftSymbolHorizontal(shiftedLeft, 'rasm-e', 'default', -1);
       }
       const eSkel = getSkeleton(shiftedLeft, 'rasm-e').variants[0]!;
-      expect(eSkel.cells['1,1']).toBe('full');
       expect(eSkel.cells['1,2']).toBe('full');
-      expect(eSkel.cells['2,0']).toBe('full');
-      expect(eSkel.cells['6,0']).toBe('full');
+      expect(eSkel.cells['1,3']).toBe('full');
+      expect(eSkel.cells['4,0']).toBe('br');
+      expect(eSkel.cells['6,1']).toBe('full');
       // Now at col 0, further left shift is blocked
       expect(canShiftSymbolHorizontal(shiftedLeft, 'rasm-e', 'default', -1)).toBe(false);
       expect(() => shiftSymbolHorizontal(shiftedLeft, 'rasm-e', 'default', -1)).toThrow();
@@ -305,15 +309,16 @@ describe('skeletonSets pure domain operations', () => {
 
     it('shifts modifier cells horizontally per zone and enforces grid bounds', () => {
       const lib = createSeedLibrary();
-      // aa right zone: cols 0..1 blank separator, cols 2..3 hold stroke
-      expect(canShiftModifierHorizontal(lib, 'aa', -1, 'right')).toBe(true);
-      expect(canShiftModifierHorizontal(lib, 'aa', 1, 'right')).toBe(false);
-      const shifted1 = shiftModifierHorizontal(lib, 'aa', -1, 'right');
-      const shifted2 = shiftModifierHorizontal(shifted1, 'aa', -1, 'right');
-      const modAa = shifted2.modifiers.find((m) => m.id === 'aa')!;
-      expect(modAa.rightCells?.['1,0']).toBe('full');
-      expect(modAa.rightCells?.['1,1']).toBe('bl');
-      expect(canShiftModifierHorizontal(shifted2, 'aa', -1, 'right')).toBe(false);
+      // uu right zone: rightCols=3, cells span cols 0..2 -> blocked both left & right;
+      // iu middle zone: middleCols=5, cells span cols 2..4 -> can shift left, blocked right
+      expect(canShiftModifierHorizontal(lib, 'iu', -1, 'middle')).toBe(true);
+      expect(canShiftModifierHorizontal(lib, 'iu', 1, 'middle')).toBe(false);
+      const shifted1 = shiftModifierHorizontal(lib, 'iu', -1, 'middle');
+      const shifted2 = shiftModifierHorizontal(shifted1, 'iu', -1, 'middle');
+      const modIu = shifted2.modifiers.find((m) => m.id === 'iu')!;
+      expect(modIu.middleCells?.['7,0']).toBe('br');
+      expect(modIu.middleCells?.['7,2']).toBe('full');
+      expect(canShiftModifierHorizontal(shifted2, 'iu', -1, 'middle')).toBe(false);
 
       // Middle zone of ai already touches col 0 and col 2 on 3-wide grid
       expect(canShiftModifierHorizontal(lib, 'ai', -1, 'middle')).toBe(false);
@@ -323,6 +328,49 @@ describe('skeletonSets pure domain operations', () => {
       expect(canShiftModifierHorizontal(lib, 'geminate-3', -1, 'left')).toBe(false);
       expect(() => shiftModifierHorizontal(lib, 'geminate-3', -1, 'left')).toThrow();
       expect(canShiftModifierHorizontal(lib, 'geminate-3', 1, 'left')).toBe(true);
+    });
+
+    it('shifts symbols up/down cleanly while leaving baked rail rows fixed and blocking edge clipping', () => {
+      const lib = createSeedLibrary();
+      // rasm-d-dh spans rows 2..6; can shift up twice (to 0..4) and down twice (to 4..8)
+      expect(canShiftSymbolVertical(lib, 'rasm-d-dh', 'default', -1)).toBe(true);
+      expect(canShiftSymbolVertical(lib, 'rasm-d-dh', 'default', 1)).toBe(true);
+
+      const up1 = shiftSymbolVertical(lib, 'rasm-d-dh', 'default', -1);
+      expect(getSkeleton(up1, 'rasm-d-dh').variants[0]!.cells['1,2']).toBe('full');
+      expect(getLetter(up1, 'dh').dots).toEqual({ '3,4': 'full' });
+
+      const up2 = shiftSymbolVertical(up1, 'rasm-d-dh', 'default', -1);
+      expect(canShiftSymbolVertical(up2, 'rasm-d-dh', 'default', -1)).toBe(false);
+      expect(() => shiftSymbolVertical(up2, 'rasm-d-dh', 'default', -1)).toThrow();
+
+      // Custom baked railCells remain anchored on row 6 during vertical shift
+      const withBakedRail = structuredClone(lib);
+      getSkeleton(withBakedRail, 'rasm-n').variants[0]!.railCells = { '6,0': 'full', '6,1': 'full' };
+      const shiftedNDown = shiftSymbolVertical(withBakedRail, 'rasm-n', 'default', 1);
+      expect(getSkeleton(shiftedNDown, 'rasm-n').variants[0]!.railCells).toEqual({
+        '6,0': 'full',
+        '6,1': 'full',
+      });
+      expect(getLetter(shiftedNDown, 'n').dots).toEqual({ '5,4': 'full' });
+    });
+
+    it('shifts modifier cells vertically per zone and blocks row out-of-bounds', () => {
+      const lib = createSeedLibrary();
+      // geminate-3 left zone has rows 1, 3, 5 -> can shift up once (0,2,4) and down up to 3 times (4,6,8)
+      expect(canShiftModifierVertical(lib, 'geminate-3', -1, 'left')).toBe(true);
+      const upGem = shiftModifierVertical(lib, 'geminate-3', -1, 'left');
+      expect(upGem.modifiers.find((m) => m.id === 'geminate-3')!.leftCells).toEqual({
+        '0,0': 'full',
+        '2,0': 'full',
+        '4,0': 'full',
+      });
+      expect(canShiftModifierVertical(upGem, 'geminate-3', -1, 'left')).toBe(false);
+
+      // ai middle zone touches row 8 already -> down blocked, up allowed
+      expect(canShiftModifierVertical(lib, 'ai', 1, 'middle')).toBe(false);
+      expect(() => shiftModifierVertical(lib, 'ai', 1, 'middle')).toThrow();
+      expect(canShiftModifierVertical(lib, 'ai', -1, 'middle')).toBe(true);
     });
   });
 });

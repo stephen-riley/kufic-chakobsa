@@ -432,24 +432,33 @@ export function toggleVariantFlag(
   return nextLib;
 }
 
-function canShiftMapHorizontally(map: CellMap | undefined, deltaCol: number, cols: number): boolean {
+function canShiftMap(
+  map: CellMap | undefined,
+  deltaRow: number,
+  deltaCol: number,
+  rows: number,
+  cols: number,
+): boolean {
   if (!map) {
     return true;
   }
   for (const key of Object.keys(map)) {
     const parsed = parseCellKey(key);
     if (!parsed) continue;
+    const nextRow = parsed.row + deltaRow;
     const nextCol = parsed.col + deltaCol;
-    if (nextCol < 0 || nextCol >= cols) {
+    if (nextRow < 0 || nextRow >= rows || nextCol < 0 || nextCol >= cols) {
       return false;
     }
   }
   return true;
 }
 
-function shiftMapHorizontally(
+function shiftMap(
   map: CellMap,
+  deltaRow: number,
   deltaCol: number,
+  rows: number,
   cols: number,
   clipOutOfBounds = false,
 ): CellMap {
@@ -457,39 +466,47 @@ function shiftMapHorizontally(
   for (const [key, shape] of Object.entries(map)) {
     const parsed = parseCellKey(key);
     if (!parsed) continue;
+    const nextRow = parsed.row + deltaRow;
     const nextCol = parsed.col + deltaCol;
-    if (nextCol < 0 || nextCol >= cols) {
+    if (nextRow < 0 || nextRow >= rows || nextCol < 0 || nextCol >= cols) {
       if (clipOutOfBounds) continue;
-      throw new Error(`Cannot shift cell (${parsed.row},${parsed.col}) outside 0..${cols - 1}`);
+      throw new Error(
+        `Cannot shift cell (${parsed.row},${parsed.col}) outside 0..${rows - 1} x 0..${cols - 1}`,
+      );
     }
-    shifted[cellKey(parsed.row, nextCol)] = shape;
+    shifted[cellKey(nextRow, nextCol)] = shape;
   }
   return shifted;
 }
 
-export function canShiftSymbolHorizontal(
+function canShiftSymbol(
   lib: GlyphLibrary,
   skeletonId: string,
   variantId: string,
+  deltaRow: number,
   deltaCol: number,
 ): boolean {
-  if (deltaCol === 0) return true;
+  if (deltaRow === 0 && deltaCol === 0) return true;
   const skeleton = lib.skeletons.find((s) => s.id === skeletonId);
   const variant = skeleton?.variants.find((v) => v.id === variantId);
   if (!skeleton || !variant) return false;
 
+  const rows = skeleton.rows ?? lib.gridConfig.rows;
   const cols = variant.cols ?? skeleton.defaultCols ?? lib.gridConfig.defaultCols;
-  if (!canShiftMapHorizontally(variant.cells, deltaCol, cols)) return false;
-  if (!canShiftMapHorizontally(variant.highlightCells, deltaCol, cols)) return false;
+  if (!canShiftMap(variant.cells, deltaRow, deltaCol, rows, cols)) return false;
+  if (!canShiftMap(variant.highlightCells, deltaRow, deltaCol, rows, cols)) return false;
 
   const peers = lib.letters.filter((l) => l.skeletonId === skeletonId);
   for (const letter of peers) {
-    const offsetCol = letter.dotOffsetsByVariant?.[variantId]?.dCol ?? 0;
+    const offset = letter.dotOffsetsByVariant?.[variantId];
+    const offsetRow = offset?.dRow ?? 0;
+    const offsetCol = offset?.dCol ?? 0;
     for (const key of Object.keys(letter.dots)) {
       const parsed = parseCellKey(key);
       if (!parsed) continue;
+      const effectiveRow = parsed.row + offsetRow + deltaRow;
       const effectiveCol = parsed.col + offsetCol + deltaCol;
-      if (effectiveCol < 0 || effectiveCol >= cols) {
+      if (effectiveRow < 0 || effectiveRow >= rows || effectiveCol < 0 || effectiveCol >= cols) {
         return false;
       }
     }
@@ -498,40 +515,93 @@ export function canShiftSymbolHorizontal(
   return true;
 }
 
+function shiftSymbol(
+  lib: GlyphLibrary,
+  skeletonId: string,
+  variantId: string,
+  deltaRow: number,
+  deltaCol: number,
+  boundaryError: string,
+): GlyphLibrary {
+  if (deltaRow === 0 && deltaCol === 0) return cloneLibrary(lib);
+  if (!canShiftSymbol(lib, skeletonId, variantId, deltaRow, deltaCol)) {
+    throw new Error(boundaryError);
+  }
+
+  const nextLib = cloneLibrary(lib);
+  const skeleton = findSkeletonOrThrow(nextLib, skeletonId);
+  const variant = findVariantOrThrow(skeleton, variantId);
+  const rows = skeleton.rows ?? nextLib.gridConfig.rows;
+  const cols = variant.cols ?? skeleton.defaultCols ?? nextLib.gridConfig.defaultCols;
+
+  variant.cells = shiftMap(variant.cells, deltaRow, deltaCol, rows, cols);
+  if (variant.highlightCells) {
+    variant.highlightCells = shiftMap(variant.highlightCells, deltaRow, deltaCol, rows, cols);
+  }
+  if (variant.railCells && deltaCol !== 0) {
+    variant.railCells = shiftMap(variant.railCells, 0, deltaCol, rows, cols, true);
+  }
+
+  for (const letter of nextLib.letters) {
+    if (letter.skeletonId !== skeletonId) continue;
+    letter.dots = shiftMap(letter.dots, deltaRow, deltaCol, rows, cols, true);
+  }
+
+  return nextLib;
+}
+
+export function canShiftSymbolHorizontal(
+  lib: GlyphLibrary,
+  skeletonId: string,
+  variantId: string,
+  deltaCol: number,
+): boolean {
+  return canShiftSymbol(lib, skeletonId, variantId, 0, deltaCol);
+}
+
 export function shiftSymbolHorizontal(
   lib: GlyphLibrary,
   skeletonId: string,
   variantId: string,
   deltaCol: number,
 ): GlyphLibrary {
-  if (deltaCol === 0) return cloneLibrary(lib);
-  if (!canShiftSymbolHorizontal(lib, skeletonId, variantId, deltaCol)) {
-    throw new Error(
-      deltaCol < 0
-        ? 'Cannot shift left: symbol cells already at column 0'
-        : 'Cannot shift right: symbol cells already at rightmost column',
-    );
-  }
+  return shiftSymbol(
+    lib,
+    skeletonId,
+    variantId,
+    0,
+    deltaCol,
+    deltaCol < 0
+      ? 'Cannot shift left: symbol cells already at column 0'
+      : 'Cannot shift right: symbol cells already at rightmost column',
+  );
+}
 
-  const nextLib = cloneLibrary(lib);
-  const skeleton = findSkeletonOrThrow(nextLib, skeletonId);
-  const variant = findVariantOrThrow(skeleton, variantId);
-  const cols = variant.cols ?? skeleton.defaultCols ?? nextLib.gridConfig.defaultCols;
+export function canShiftSymbolVertical(
+  lib: GlyphLibrary,
+  skeletonId: string,
+  variantId: string,
+  deltaRow: number,
+): boolean {
+  return canShiftSymbol(lib, skeletonId, variantId, deltaRow, 0);
+}
 
-  variant.cells = shiftMapHorizontally(variant.cells, deltaCol, cols);
-  if (variant.highlightCells) {
-    variant.highlightCells = shiftMapHorizontally(variant.highlightCells, deltaCol, cols);
-  }
-  if (variant.railCells) {
-    variant.railCells = shiftMapHorizontally(variant.railCells, deltaCol, cols, true);
-  }
-
-  for (const letter of nextLib.letters) {
-    if (letter.skeletonId !== skeletonId) continue;
-    letter.dots = shiftMapHorizontally(letter.dots, deltaCol, cols, true);
-  }
-
-  return nextLib;
+export function shiftSymbolVertical(
+  lib: GlyphLibrary,
+  skeletonId: string,
+  variantId: string,
+  deltaRow: number,
+): GlyphLibrary {
+  return shiftSymbol(
+    lib,
+    skeletonId,
+    variantId,
+    deltaRow,
+    0,
+    deltaRow < 0
+      ? 'Cannot shift up: symbol cells already at row 0'
+      : 'Cannot shift down: symbol cells already at bottom row',
+  );
 }
 
 export const DEFAULT_MODIFIER_ZONE_COLS: Record<ModifierZone, number> = {
@@ -614,48 +684,49 @@ export function getModifierTotalCellCount(mod: ModifierPreset): number {
   return Object.keys(mod.cells ?? {}).length;
 }
 
-export function canShiftModifierHorizontal(
+function canShiftModifier(
   lib: GlyphLibrary,
   modifierId: string,
+  deltaRow: number,
   deltaCol: number,
   zone?: ModifierZone,
 ): boolean {
-  if (deltaCol === 0) return true;
+  if (deltaRow === 0 && deltaCol === 0) return true;
   const mod = lib.modifiers.find((m) => m.id === modifierId);
   if (!mod) return false;
+  const rows = lib.gridConfig.rows;
   if (zone !== undefined || hasZonedModifierData(mod)) {
     const targetZone = zone ?? 'middle';
     const map = getModifierZoneCells(mod, targetZone);
     const cols = getModifierZoneConfiguredCols(mod, targetZone, lib.gridConfig.defaultCols);
-    return canShiftMapHorizontally(map, deltaCol, cols);
+    return canShiftMap(map, deltaRow, deltaCol, rows, cols);
   }
   const cols = lib.gridConfig.defaultCols + (mod.widthDelta ?? 0);
-  return canShiftMapHorizontally(mod.cells ?? {}, deltaCol, cols);
+  return canShiftMap(mod.cells ?? {}, deltaRow, deltaCol, rows, cols);
 }
 
-export function shiftModifierHorizontal(
+function shiftModifier(
   lib: GlyphLibrary,
   modifierId: string,
+  deltaRow: number,
   deltaCol: number,
+  boundaryError: string,
   zone?: ModifierZone,
 ): GlyphLibrary {
-  if (deltaCol === 0) return cloneLibrary(lib);
-  if (!canShiftModifierHorizontal(lib, modifierId, deltaCol, zone)) {
-    throw new Error(
-      deltaCol < 0
-        ? 'Cannot shift left: modifier cells already at column 0'
-        : 'Cannot shift right: modifier cells already at rightmost column',
-    );
+  if (deltaRow === 0 && deltaCol === 0) return cloneLibrary(lib);
+  if (!canShiftModifier(lib, modifierId, deltaRow, deltaCol, zone)) {
+    throw new Error(boundaryError);
   }
   const nextLib = cloneLibrary(lib);
   const mod = nextLib.modifiers.find((m) => m.id === modifierId);
   if (!mod) throw new Error(`Unknown modifier: "${modifierId}"`);
 
+  const rows = nextLib.gridConfig.rows;
   if (zone !== undefined || hasZonedModifierData(mod)) {
     const targetZone = zone ?? 'middle';
     const map = getModifierZoneCells(mod, targetZone);
     const cols = getModifierZoneConfiguredCols(mod, targetZone, nextLib.gridConfig.defaultCols);
-    const shifted = shiftMapHorizontally(map, deltaCol, cols);
+    const shifted = shiftMap(map, deltaRow, deltaCol, rows, cols);
     if (targetZone === 'left') {
       mod.leftCells = shifted;
       mod.leftCols = cols;
@@ -670,6 +741,60 @@ export function shiftModifierHorizontal(
   }
 
   const cols = nextLib.gridConfig.defaultCols + (mod.widthDelta ?? 0);
-  mod.cells = shiftMapHorizontally(mod.cells ?? {}, deltaCol, cols);
+  mod.cells = shiftMap(mod.cells ?? {}, deltaRow, deltaCol, rows, cols);
   return nextLib;
+}
+
+export function canShiftModifierHorizontal(
+  lib: GlyphLibrary,
+  modifierId: string,
+  deltaCol: number,
+  zone?: ModifierZone,
+): boolean {
+  return canShiftModifier(lib, modifierId, 0, deltaCol, zone);
+}
+
+export function shiftModifierHorizontal(
+  lib: GlyphLibrary,
+  modifierId: string,
+  deltaCol: number,
+  zone?: ModifierZone,
+): GlyphLibrary {
+  return shiftModifier(
+    lib,
+    modifierId,
+    0,
+    deltaCol,
+    deltaCol < 0
+      ? 'Cannot shift left: modifier cells already at column 0'
+      : 'Cannot shift right: modifier cells already at rightmost column',
+    zone,
+  );
+}
+
+export function canShiftModifierVertical(
+  lib: GlyphLibrary,
+  modifierId: string,
+  deltaRow: number,
+  zone?: ModifierZone,
+): boolean {
+  return canShiftModifier(lib, modifierId, deltaRow, 0, zone);
+}
+
+export function shiftModifierVertical(
+  lib: GlyphLibrary,
+  modifierId: string,
+  deltaRow: number,
+  zone?: ModifierZone,
+): GlyphLibrary {
+  return shiftModifier(
+    lib,
+    modifierId,
+    deltaRow,
+    0,
+    deltaRow < 0
+      ? 'Cannot shift up: modifier cells already at row 0'
+      : 'Cannot shift down: modifier cells already at bottom row',
+    zone,
+  );
 }

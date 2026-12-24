@@ -10,7 +10,7 @@ import {
   type RenderOptions,
 } from '../model/types';
 
-export const STORAGE_KEY = 'kufic-chakobsa.library.v11';
+export const STORAGE_KEY = 'kufic-chakobsa.library.v12';
 const LEGACY_STORAGE_KEYS = [
   'kufic-chakobsa.library.v1',
   'kufic-chakobsa.library.v2',
@@ -22,6 +22,7 @@ const LEGACY_STORAGE_KEYS = [
   'kufic-chakobsa.library.v8',
   'kufic-chakobsa.library.v9',
   'kufic-chakobsa.library.v10',
+  'kufic-chakobsa.library.v11',
 ];
 export const MAX_HISTORY = 50;
 

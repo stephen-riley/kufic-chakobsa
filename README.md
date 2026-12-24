@@ -5,7 +5,7 @@ A zero-runtime-dependency, strictly Left-to-Right (LTR) technical drafting envir
 ## Architecture & Stack
 
 - **Runtime:** Vite + TypeScript (strict `ES2022`) + vanilla DOM / SVG / Canvas (`0` runtime dependencies).
-- **Persistence:** `localStorage` autosave (`kufic-chakobsa.library.v11`), 50-step Undo/Redo (`Cmd/Ctrl+Z`, `Cmd/Ctrl+Shift+Z` / `Ctrl+Y`), and validated JSON Import/Export.
+- **Persistence:** `localStorage` autosave (`kufic-chakobsa.library.v12`), 50-step Undo/Redo (`Cmd/Ctrl+Z`, `Cmd/Ctrl+Shift+Z` / `Ctrl+Y`), and validated JSON Import/Export.
 - **Core Modules:**
   - `src/model/` — TypeScript contracts (`types.ts`) and pure shared-*rasm* / variant / horizontal-shift operations (`skeletonSets.ts`).
   - `src/data/seedLibrary.ts` — Seeded `9×9` Chakobsa library covering all 22 base Chakobsa characters (`' / E`, `b`, `ch`, `d`, `dh`, `f`, `g`, `h`, `j`, `k`, `l`, `m`, `n`, `q`, `r`, `s`, `sh`, `t`, `th`, `v`, `y`, `z`, plus standalone `gem`) in orthography-document order, shared skeleton sets (`Ch/H`, `B/F`, `D/Dh`, `G/K`, `R/Z`, `S/Sh`, `T/Th`), all 14 vowels in document order, `#`, single geminate `^3`, and phrase presets.
@@ -72,7 +72,7 @@ Phrases are written strictly **Left-to-Right (LTR)** as space-separated clusters
 
 - **Three-Zone Modifiers & Proportional Rendering:** Modifiers define independent **Left**, **Middle** (centered on and overwriting the skeleton), and **Right** zones rendered non-proportionally around trimmed glyph bounds. In `+` conjuncts (e.g. `s+n:i`), adjacent consonants abut with `0` gap and the vowel/final modifier wraps the combined conjunct unit as a whole (so `:i` sits on the left of `s+n` together).
 - **Orthographic Base vs Bare Consonants:** Consonant letters display their bare consonant label (`B`, `Ch`, `D`, `Dh`, `J`, `L`, etc.; the inherent `a` is implied) in the Grid Editor and Specimen Sheet (`C-a Base` toggle). Phrase composition always uses `showCaBase: false` so bare consonants in phrases like `b!+s` or `dh#` remain unmarked unless `:a` is explicitly written.
-- **Horizontal Symbol Shifting:** Use `← Shift` and `Shift →` in the Grid Editor toolbar to nudge all cells of the active symbol or active modifier zone left/right by 1 column without cropping at grid edges.
+- **Symbol Shifting:** Use `← Shift`, `↑ Shift`, `Shift ↓`, and `Shift →` in the Grid Editor toolbar to nudge all cells of the active symbol or active modifier zone 1 column or 1 row without cropping at grid edges.
 
 ---
 

@@ -4,7 +4,9 @@ import { serializeToken } from '../engine/parser';
 import {
   addVariant,
   canShiftModifierHorizontal,
+  canShiftModifierVertical,
   canShiftSymbolHorizontal,
+  canShiftSymbolVertical,
   combineLetters,
   deleteVariant,
   duplicateVariant,
@@ -15,7 +17,9 @@ import {
   renameVariant,
   reorderVariants,
   shiftModifierHorizontal,
+  shiftModifierVertical,
   shiftSymbolHorizontal,
+  shiftSymbolVertical,
   toggleVariantFlag,
   uncombineLetter,
 } from '../model/skeletonSets';
@@ -877,77 +881,66 @@ export class GridEditorView {
       dimGroup.appendChild(zColsField);
     }
 
-    // Horizontal shift controls for entire symbol / modifier
-    const shiftLeftBtn = document.createElement('button');
-    shiftLeftBtn.type = 'button';
-    shiftLeftBtn.className = 'btn btn-sm';
-    shiftLeftBtn.textContent = '← Shift';
-    shiftLeftBtn.title = 'Shift all cells in this symbol 1 column left';
-
-    const shiftRightBtn = document.createElement('button');
-    shiftRightBtn.type = 'button';
-    shiftRightBtn.className = 'btn btn-sm';
-    shiftRightBtn.textContent = 'Shift →';
-    shiftRightBtn.title = 'Shift all cells in this symbol 1 column right';
+    // Horizontal & vertical shift controls for entire symbol / modifier
+    const shiftDefs = [
+      { label: '← Shift', axis: 'h' as const, delta: -1, dirWord: 'left 1 column' },
+      { label: '↑ Shift', axis: 'v' as const, delta: -1, dirWord: 'up 1 row' },
+      { label: 'Shift ↓', axis: 'v' as const, delta: 1, dirWord: 'down 1 row' },
+      { label: 'Shift →', axis: 'h' as const, delta: 1, dirWord: 'right 1 column' },
+    ];
 
     if (this.sidebarTab === 'modifiers' && modifier) {
-      shiftLeftBtn.disabled = !canShiftModifierHorizontal(
-        lib,
-        modifier.id,
-        -1,
-        this.selectedModifierZone,
-      );
-      shiftRightBtn.disabled = !canShiftModifierHorizontal(
-        lib,
-        modifier.id,
-        1,
-        this.selectedModifierZone,
-      );
-      shiftLeftBtn.addEventListener('click', () => {
-        try {
-          this.store.commitLibrary(
-            shiftModifierHorizontal(lib, modifier.id, -1, this.selectedModifierZone),
-          );
-          this.announce(
-            `Shifted "${modifier.label}" (${this.selectedModifierZone}) left 1 column`,
-          );
-        } catch (err) {
-          this.announce(err instanceof Error ? err.message : String(err));
-        }
-      });
-      shiftRightBtn.addEventListener('click', () => {
-        try {
-          this.store.commitLibrary(
-            shiftModifierHorizontal(lib, modifier.id, 1, this.selectedModifierZone),
-          );
-          this.announce(
-            `Shifted "${modifier.label}" (${this.selectedModifierZone}) right 1 column`,
-          );
-        } catch (err) {
-          this.announce(err instanceof Error ? err.message : String(err));
-        }
-      });
-      dimGroup.append(shiftLeftBtn, shiftRightBtn);
+      for (const def of shiftDefs) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn btn-sm';
+        btn.textContent = def.label;
+        btn.title = `Shift all cells in this modifier zone ${def.dirWord}`;
+        btn.disabled =
+          def.axis === 'h'
+            ? !canShiftModifierHorizontal(lib, modifier.id, def.delta, this.selectedModifierZone)
+            : !canShiftModifierVertical(lib, modifier.id, def.delta, this.selectedModifierZone);
+        btn.addEventListener('click', () => {
+          try {
+            const next =
+              def.axis === 'h'
+                ? shiftModifierHorizontal(lib, modifier.id, def.delta, this.selectedModifierZone)
+                : shiftModifierVertical(lib, modifier.id, def.delta, this.selectedModifierZone);
+            this.store.commitLibrary(next);
+            this.announce(
+              `Shifted "${modifier.label}" (${this.selectedModifierZone}) ${def.dirWord}`,
+            );
+          } catch (err) {
+            this.announce(err instanceof Error ? err.message : String(err));
+          }
+        });
+        dimGroup.appendChild(btn);
+      }
     } else if (skeleton && variant) {
-      shiftLeftBtn.disabled = !canShiftSymbolHorizontal(lib, skeleton.id, variant.id, -1);
-      shiftRightBtn.disabled = !canShiftSymbolHorizontal(lib, skeleton.id, variant.id, 1);
-      shiftLeftBtn.addEventListener('click', () => {
-        try {
-          this.store.commitLibrary(shiftSymbolHorizontal(lib, skeleton.id, variant.id, -1));
-          this.announce(`Shifted "${skeleton.name}" left 1 column`);
-        } catch (err) {
-          this.announce(err instanceof Error ? err.message : String(err));
-        }
-      });
-      shiftRightBtn.addEventListener('click', () => {
-        try {
-          this.store.commitLibrary(shiftSymbolHorizontal(lib, skeleton.id, variant.id, 1));
-          this.announce(`Shifted "${skeleton.name}" right 1 column`);
-        } catch (err) {
-          this.announce(err instanceof Error ? err.message : String(err));
-        }
-      });
-      dimGroup.append(shiftLeftBtn, shiftRightBtn);
+      for (const def of shiftDefs) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn btn-sm';
+        btn.textContent = def.label;
+        btn.title = `Shift all cells in this symbol ${def.dirWord}`;
+        btn.disabled =
+          def.axis === 'h'
+            ? !canShiftSymbolHorizontal(lib, skeleton.id, variant.id, def.delta)
+            : !canShiftSymbolVertical(lib, skeleton.id, variant.id, def.delta);
+        btn.addEventListener('click', () => {
+          try {
+            const next =
+              def.axis === 'h'
+                ? shiftSymbolHorizontal(lib, skeleton.id, variant.id, def.delta)
+                : shiftSymbolVertical(lib, skeleton.id, variant.id, def.delta);
+            this.store.commitLibrary(next);
+            this.announce(`Shifted "${skeleton.name}" ${def.dirWord}`);
+          } catch (err) {
+            this.announce(err instanceof Error ? err.message : String(err));
+          }
+        });
+        dimGroup.appendChild(btn);
+      }
     }
 
     toolbar2.appendChild(dimGroup);

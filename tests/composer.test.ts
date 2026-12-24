@@ -73,34 +73,43 @@ describe('composition engine', () => {
   it('anchors 3-zone modifiers (left, middle, right) relative to variable-width glyphs non-proportionally', () => {
     const lib = createSeedLibrary();
 
-    // n spans cols 2..6 (width 5); ii right zone is rightCols=3 -> placed at cols 7..9 (10 total)
+    // n spans cols 2..6 (width 5); ii right zone is rightCols=2 -> placed at cols 7..8 (9 total)
     const nIi = composeLetterTile(lib, { letterId: 'n', modifiers: ['ii'] }, baseOpts);
-    expect(nIi.cols).toBe(10);
+    expect(nIi.cols).toBe(9);
+    expect(nIi.layers.modifiers['1,7']).toBe('full'); // right col 0 -> 7 + 0 = 7
     expect(nIi.layers.modifiers['2,8']).toBe('full'); // right col 1 -> 7 + 1 = 8
-    expect(nIi.layers.modifiers['2,9']).toBe('bl');   // right col 2 -> 7 + 2 = 9
-    expect(nIi.layers.modifiers['7,9']).toBe('tl');
+    expect(nIi.layers.modifiers['1,8']).toBe('bl');
+    expect(nIi.layers.modifiers['7,8']).toBe('tl');
 
-    // n:aa places rightCols=4 at cols 7..10 (11 total), keeping cols 7..8 as air gap
+    // n:aa places rightCols=2 at cols 7..8 (9 total)
     const nAa = composeLetterTile(lib, { letterId: 'n', modifiers: ['aa'] }, baseOpts);
-    expect(nAa.cols).toBe(11);
-    expect(nAa.layers.modifiers['1,9']).toBe('full');
-    expect(nAa.layers.modifiers['8,10']).toBe('full');
+    expect(nAa.cols).toBe(9);
+    expect(nAa.layers.modifiers['1,7']).toBe('full');
+    expect(nAa.layers.modifiers['8,8']).toBe('full');
 
-    // j@extended spans cols 2..7 (baseCols=10); ii right zone attaches right after col 7 at cols 8..10
+    // n:iu places rightCols=3 right after col 6 at cols 7..9 (10 total)
+    const nIu = composeLetterTile(lib, { letterId: 'n', modifiers: ['iu'] }, baseOpts);
+    expect(nIu.cols).toBe(10);
+    expect(nIu.layers.modifiers['1,8']).toBe('full');
+    expect(nIu.layers.modifiers['1,9']).toBe('bl');
+
+    // j@extended spans cols 2..7 (baseCols=10); ii right zone attaches right after col 7 at cols 8..9
     const jExtIi = composeLetterTile(
       lib,
       { letterId: 'j', variantId: 'extended', modifiers: ['ii'] },
       baseOpts,
     );
-    expect(jExtIi.cols).toBe(11);
+    expect(jExtIi.cols).toBe(10);
+    expect(jExtIi.layers.modifiers['1,8']).toBe('full');
     expect(jExtIi.layers.modifiers['2,9']).toBe('full');
-    expect(jExtIi.layers.modifiers['2,10']).toBe('bl');
+    expect(jExtIi.layers.modifiers['1,9']).toBe('bl');
 
-    // E spans cols 3..5 (baseCols=9); ii right zone attaches right after col 5 at cols 6..8 (9 total)
+    // E spans cols 2..5 (baseCols=9); ii right zone attaches right after col 5 at cols 6..7 (9 total)
     const eIi = composeLetterTile(lib, { letterId: 'E', modifiers: ['ii'] }, baseOpts);
     expect(eIi.cols).toBe(9);
+    expect(eIi.layers.modifiers['1,6']).toBe('full');
     expect(eIi.layers.modifiers['2,7']).toBe('full');
-    expect(eIi.layers.modifiers['2,8']).toBe('bl');
+    expect(eIi.layers.modifiers['1,7']).toBe('bl');
   });
 
   it('suppresses dots on ! tokens (b!+s b!+sh) and applies dotOffsetsByVariant', () => {
@@ -185,7 +194,7 @@ describe('composition engine', () => {
 
     const bakedExpanded = composeLetterTile(
       lib,
-      { letterId: 'n', modifiers: ['ii'] },
+      { letterId: 'n', modifiers: ['iu'] },
       { ...baseOpts, railMode: 'baked' },
     );
     expect(bakedExpanded.layers.rail['6,2']).toBeUndefined();
@@ -196,7 +205,7 @@ describe('composition engine', () => {
 
     const overlayExpanded = composeLetterTile(
       lib,
-      { letterId: 'n', modifiers: ['ii'] },
+      { letterId: 'n', modifiers: ['iu'] },
       { ...baseOpts, railMode: 'overlay' },
     );
     for (let c = 0; c < overlayExpanded.cols; c += 1) {
@@ -409,7 +418,7 @@ describe('Gate 2 regression checks', () => {
 
     const tile = composeLetterTile(
       migratedLib,
-      { letterId: 'n', modifiers: ['ii'] },
+      { letterId: 'n', modifiers: ['iu'] },
       { ...baseOpts, railMode: 'baked' },
     );
     expect(tile.rows).toBe(11);
