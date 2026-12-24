@@ -5,10 +5,10 @@ A zero-runtime-dependency, strictly Left-to-Right (LTR) technical drafting envir
 ## Architecture & Stack
 
 - **Runtime:** Vite + TypeScript (strict `ES2022`) + vanilla DOM / SVG / Canvas (`0` runtime dependencies).
-- **Persistence:** `localStorage` autosave (`kufic-chakobsa.library.v12`), 50-step Undo/Redo (`Cmd/Ctrl+Z`, `Cmd/Ctrl+Shift+Z` / `Ctrl+Y`), and validated JSON Import/Export.
+- **Persistence:** `localStorage` autosave (`kufic-chakobsa.library.v12`) with seed digest tracking, 50-step Undo/Redo (`Cmd/Ctrl+Z`, `Cmd/Ctrl+Shift+Z` / `Ctrl+Y`), validated JSON Import/Export, and a dev-mode **Save to Seed** button that writes directly to `src/data/seedLibrary.json`.
 - **Core Modules:**
-  - `src/model/` — TypeScript contracts (`types.ts`) and pure shared-*rasm* / variant / horizontal-shift operations (`skeletonSets.ts`).
-  - `src/data/seedLibrary.ts` — Seeded `9×9` Chakobsa library covering all 22 base Chakobsa characters (`' / E`, `b`, `ch`, `d`, `dh`, `f`, `g`, `h`, `j`, `k`, `l`, `m`, `n`, `q`, `r`, `s`, `sh`, `t`, `th`, `v`, `y`, `z`, plus standalone `gem`) in orthography-document order, shared skeleton sets (`Ch/H`, `B/F`, `D/Dh`, `G/K`, `R/Z`, `S/Sh`, `T/Th`), all 14 vowels in document order, `#`, single geminate `^3`, and phrase presets.
+  - `src/model/` — TypeScript contracts (`types.ts`) and pure shared-*rasm* / variant / horizontal- & vertical-shift operations (`skeletonSets.ts`).
+  - `src/data/seedLibrary.json` & `src/data/seedLibrary.ts` — Seeded `9×9` Chakobsa library covering all 22 base Chakobsa characters (`' / E`, `b`, `ch`, `d`, `dh`, `f`, `g`, `h`, `j`, `k`, `l`, `m`, `n`, `q`, `r`, `s`, `sh`, `t`, `th`, `v`, `y`, `z`, plus standalone `gem`) in orthography-document order, shared skeleton sets (`Ch/H`, `B/F`, `D/Dh`, `G/K`, `R/Z`, `S/Sh`, `T/Th`), all 14 vowels in document order, `#`, single geminate `^3`, and phrase presets.
   - `src/engine/` — Notation parser/serializer (`parser.ts`) and tile/cluster/frame composition engine (`composer.ts`).
   - `src/render/` — Pure SVG layer renderer (`svgRenderer.ts`) and SVG / `1×..4×` PNG exporters (`exporters.ts`).
   - `src/state/store.ts` — Reactive store, history stack, and strict structural JSON validator.

@@ -119,6 +119,37 @@ function mountApp(): void {
   jsonBtn.className = 'btn btn-sm';
   jsonBtn.textContent = 'JSON Import / Export';
 
+  let saveSeedBtn: HTMLButtonElement | null = null;
+  if (import.meta.env.DEV) {
+    saveSeedBtn = document.createElement('button');
+    saveSeedBtn.type = 'button';
+    saveSeedBtn.className = 'btn btn-sm btn-primary';
+    saveSeedBtn.textContent = 'Save to Seed';
+    saveSeedBtn.title = 'Write current library directly to src/data/seedLibrary.json (dev only)';
+    saveSeedBtn.addEventListener('click', async () => {
+      if (!saveSeedBtn) return;
+      saveSeedBtn.disabled = true;
+      const prevSync = store.prepareSeedSave();
+      try {
+        const res = await fetch('/__api/save-seed', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: store.exportLibraryJson(),
+        });
+        const payload = (await res.json()) as { ok?: boolean; error?: string };
+        if (!res.ok || !payload.ok) {
+          throw new Error(payload.error ?? `HTTP ${res.status}`);
+        }
+        setStatus('Saved library to src/data/seedLibrary.json');
+      } catch (err) {
+        store.revertSeedSave(prevSync);
+        setStatus(err instanceof Error ? `Save failed: ${err.message}` : 'Save to seed failed');
+      } finally {
+        saveSeedBtn.disabled = false;
+      }
+    });
+  }
+
   const resetBtn = document.createElement('button');
   resetBtn.type = 'button';
   resetBtn.className = 'btn btn-sm btn-flag';
@@ -161,7 +192,15 @@ function mountApp(): void {
     );
   });
 
-  actions.append(statusEl, themeField, undoBtn, redoBtn, jsonBtn, resetBtn);
+  actions.append(
+    statusEl,
+    themeField,
+    undoBtn,
+    redoBtn,
+    jsonBtn,
+    ...(saveSeedBtn ? [saveSeedBtn] : []),
+    resetBtn,
+  );
   header.append(brand, nav, actions);
 
   // Main View Panels
@@ -221,6 +260,9 @@ function mountApp(): void {
 
   store.subscribe(syncShellState);
   syncShellState();
+  if (store.isDiskSeedOutOfSync()) {
+    setStatus('seedLibrary.json changed on disk — click Reset to Seed to load it');
+  }
 
   // JSON Import / Export Modal
   const openJsonDialog = (): void => {

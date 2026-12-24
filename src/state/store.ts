@@ -1,4 +1,8 @@
-import { createSeedLibrary } from '../data/seedLibrary';
+import {
+  computeLibraryDigest,
+  createSeedLibrary,
+  seedLibrary,
+} from '../data/seedLibrary';
 import { loadThemePreference, resolveTheme } from './theme';
 import {
   type CellMap,
@@ -9,6 +13,8 @@ import {
 } from '../model/types';
 
 export const STORAGE_KEY = 'kufic-chakobsa.library.v12';
+export const SEED_HASH_KEY = 'kufic-chakobsa.seedHash';
+export const SEED_DIRTY_KEY = 'kufic-chakobsa.seedDirty';
 const LEGACY_STORAGE_KEYS = [
   'kufic-chakobsa.library.v1',
   'kufic-chakobsa.library.v2',
@@ -467,6 +473,7 @@ export class Store {
   private undoStack: GlyphLibrary[] = [];
   private redoStack: GlyphLibrary[] = [];
   private listeners = new Set<StoreListener>();
+  private diskSeedOutOfSync = false;
 
   constructor(initialLibrary?: GlyphLibrary) {
     const library = initialLibrary
@@ -496,57 +503,38 @@ export class Store {
   }
 
   private loadInitialLibrary(): GlyphLibrary {
+    const currentSeedDigest = computeLibraryDigest(seedLibrary);
     const storage = getSafeLocalStorage();
     if (storage) {
       try {
         for (const oldKey of LEGACY_STORAGE_KEYS) {
           storage.removeItem(oldKey);
         }
+        const storedHash = storage.getItem(SEED_HASH_KEY);
+        const isDirty = storage.getItem(SEED_DIRTY_KEY) === 'true';
         const raw = storage.getItem(STORAGE_KEY);
         if (raw !== null) {
+          if (storedHash !== null && storedHash !== currentSeedDigest && !isDirty) {
+            const fresh = createSeedLibrary();
+            storage.setItem(SEED_HASH_KEY, currentSeedDigest);
+            storage.setItem(SEED_DIRTY_KEY, 'false');
+            storage.setItem(STORAGE_KEY, JSON.stringify(fresh));
+            return fresh;
+          }
           const parsed: unknown = JSON.parse(raw);
           const validated = validateLibrary(parsed);
           if (validated.ok) {
-            const loaded = validated.library;
-            const eLis = loaded.phrases.find((p) => p.id === 'e-lisnidh');
-            if (eLis && eLis.notation === 'E l:i s+n:i dh#') {
-              eLis.notation = 'y:ai l:i s+n:i dh#';
-              eLis.notes =
-                'Dune: Part 3 War Chant repeating border motif (vocative E spelled etymologically as yai)';
+            if (storedHash === null) {
+              storage.setItem(SEED_HASH_KEY, currentSeedDigest);
+              storage.setItem(SEED_DIRTY_KEY, isDirty ? 'true' : 'false');
+            } else if (storedHash !== currentSeedDigest) {
+              this.diskSeedOutOfSync = true;
             }
-            if (!loaded.phrases.some((p) => p.id === 'wa-nwa')) {
-              loaded.phrases.push({
-                id: 'wa-nwa',
-                name: 'wa (spelled nwa)',
-                notation: 'n:ua',
-                notes:
-                  'Preposition wa ("in front of / before"), spelled etymologically as n + ua/wa',
-              });
-            }
-            if (!loaded.phrases.some((p) => p.id === 'addaam-reshii-a-zaanta')) {
-              loaded.phrases.splice(1, 0, {
-                id: 'addaam-reshii-a-zaanta',
-                name: 'Addaam reshii a-zaanta',
-                notation: 'E d^3:aa m# r:e sh:ii E z:aa n+t:a',
-                notes:
-                  'Tests geminate d^3:aa, word-final m#, long sh:ii, and zero-gap n+t conjunct',
-              });
-            }
-            if (
-              !loaded.letters.some((l) => l.id === 'gem') &&
-              !loaded.skeletons.some((s) => s.id === 'rasm-geminate')
-            ) {
-              const seed = createSeedLibrary();
-              const gemSkeleton = seed.skeletons.find((s) => s.id === 'rasm-geminate');
-              const gemLetter = seed.letters.find((l) => l.id === 'gem');
-              if (gemSkeleton && gemLetter) {
-                loaded.skeletons.push(gemSkeleton);
-                loaded.letters.push(gemLetter);
-              }
-            }
-            return loaded;
+            return validated.library;
           }
         }
+        storage.setItem(SEED_HASH_KEY, currentSeedDigest);
+        storage.setItem(SEED_DIRTY_KEY, 'false');
       } catch {
         // Fall back to seed library on invalid JSON or storage access errors.
       }
@@ -554,13 +542,20 @@ export class Store {
     return createSeedLibrary();
   }
 
-  private persistLibrary(): void {
+  private persistLibrary(markDirty?: boolean): void {
     const storage = getSafeLocalStorage();
     if (!storage) {
       return;
     }
     try {
       storage.setItem(STORAGE_KEY, JSON.stringify(this.state.library));
+      if (markDirty !== undefined) {
+        storage.setItem(SEED_DIRTY_KEY, markDirty ? 'true' : 'false');
+        if (!markDirty) {
+          storage.setItem(SEED_HASH_KEY, computeLibraryDigest(seedLibrary));
+          this.diskSeedOutOfSync = false;
+        }
+      }
     } catch {
       // Ignore quota / security errors cleanly.
     }
@@ -650,7 +645,7 @@ export class Store {
     this.notify();
   }
 
-  commitLibrary(nextLib: GlyphLibrary): void {
+  commitLibrary(nextLib: GlyphLibrary, markDirty = true): void {
     this.undoStack.push(structuredClone(this.state.library));
     if (this.undoStack.length > MAX_HISTORY) {
       this.undoStack.shift();
@@ -671,7 +666,7 @@ export class Store {
       selectedVariantId: repaired.selectedVariantId,
     };
 
-    this.persistLibrary();
+    this.persistLibrary(markDirty);
     this.notify();
   }
 
@@ -712,7 +707,9 @@ export class Store {
       selectedVariantId: repaired.selectedVariantId,
     };
 
-    this.persistLibrary();
+    this.persistLibrary(
+      computeLibraryDigest(prev) !== computeLibraryDigest(seedLibrary),
+    );
     this.notify();
     return true;
   }
@@ -740,13 +737,53 @@ export class Store {
       selectedVariantId: repaired.selectedVariantId,
     };
 
-    this.persistLibrary();
+    this.persistLibrary(
+      computeLibraryDigest(next) !== computeLibraryDigest(seedLibrary),
+    );
     this.notify();
     return true;
   }
 
   resetToSeed(): void {
-    this.commitLibrary(createSeedLibrary());
+    this.commitLibrary(createSeedLibrary(), false);
+  }
+
+  isSeedDirty(): boolean {
+    return computeLibraryDigest(this.state.library) !== computeLibraryDigest(seedLibrary);
+  }
+
+  isDiskSeedOutOfSync(): boolean {
+    return this.diskSeedOutOfSync;
+  }
+
+  prepareSeedSave(): { prevDirty: string | null; prevHash: string | null } {
+    const storage = getSafeLocalStorage();
+    const prevDirty = storage?.getItem(SEED_DIRTY_KEY) ?? null;
+    const prevHash = storage?.getItem(SEED_HASH_KEY) ?? null;
+    if (storage) {
+      try {
+        storage.setItem(STORAGE_KEY, JSON.stringify(this.state.library));
+        storage.setItem(SEED_HASH_KEY, computeLibraryDigest(this.state.library));
+        storage.setItem(SEED_DIRTY_KEY, 'false');
+      } catch {
+        // ignore storage errors
+      }
+    }
+    this.diskSeedOutOfSync = false;
+    return { prevDirty, prevHash };
+  }
+
+  revertSeedSave(prev: { prevDirty: string | null; prevHash: string | null }): void {
+    const storage = getSafeLocalStorage();
+    if (!storage) return;
+    try {
+      if (prev.prevDirty === null) storage.removeItem(SEED_DIRTY_KEY);
+      else storage.setItem(SEED_DIRTY_KEY, prev.prevDirty);
+      if (prev.prevHash === null) storage.removeItem(SEED_HASH_KEY);
+      else storage.setItem(SEED_HASH_KEY, prev.prevHash);
+    } catch {
+      // ignore storage errors
+    }
   }
 
   exportLibraryJson(): string {

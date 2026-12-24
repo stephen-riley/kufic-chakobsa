@@ -1,0 +1,1107 @@
+{
+  "schemaVersion": "1.0.0",
+  "name": "Chakobsa Square Kufic Starter Library",
+  "gridConfig": {
+    "rows": 9,
+    "defaultCols": 9,
+    "defaultGapCols": 1
+  },
+  "skeletons": [
+    {
+      "id": "rasm-e",
+      "name": "Glottal / ' Rasm",
+      "kind": "anchor",
+      "variants": [
+        {
+          "id": "default",
+          "name": "Default",
+          "cells": {
+            "2,5": "full",
+            "3,3": "full",
+            "3,5": "full",
+            "4,3": "full",
+            "5,3": "full",
+            "6,3": "full",
+            "4,4": "full",
+            "4,5": "tl",
+            "1,4": "full",
+            "1,5": "full",
+            "2,3": "full",
+            "4,2": "br"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rasm-b-f",
+      "name": "B / F Rasm",
+      "kind": "consonant",
+      "variants": [
+        {
+          "id": "default",
+          "name": "Default",
+          "cells": {
+            "2,2": "full",
+            "4,2": "br",
+            "4,3": "full",
+            "4,4": "full",
+            "4,5": "full",
+            "6,2": "full",
+            "6,3": "full",
+            "6,4": "full",
+            "6,5": "full",
+            "6,6": "bl",
+            "1,2": "bl",
+            "1,4": "full",
+            "1,5": "full",
+            "5,2": "bl",
+            "4,6": "tl",
+            "3,6": "full",
+            "2,6": "full",
+            "1,6": "bl",
+            "1,3": "br",
+            "2,3": "tl"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rasm-ch-h-j",
+      "name": "Ch / H / J Rasm",
+      "kind": "consonant",
+      "variants": [
+        {
+          "id": "default",
+          "name": "Default",
+          "cells": {
+            "2,2": "full",
+            "2,3": "full",
+            "2,4": "full",
+            "2,5": "full",
+            "2,6": "full",
+            "3,2": "full",
+            "3,6": "full",
+            "4,6": "full",
+            "5,6": "full",
+            "6,4": "full",
+            "6,5": "full",
+            "6,6": "full"
+          }
+        },
+        {
+          "id": "extended",
+          "name": "Extended Flourish",
+          "cols": 10,
+          "highlightCells": {
+            "2,2": "tl",
+            "4,4": "tl",
+            "4,5": "br"
+          },
+          "flagged": true,
+          "flagNote": "Review extended arch & 45° chamfer terminal",
+          "cells": {
+            "2,2": "tl",
+            "2,3": "full",
+            "2,4": "full",
+            "2,5": "full",
+            "2,6": "full",
+            "2,7": "bl",
+            "3,2": "full",
+            "4,2": "tr",
+            "3,7": "full",
+            "4,7": "full",
+            "5,7": "full",
+            "6,7": "full",
+            "4,4": "tl",
+            "4,5": "br",
+            "5,5": "full",
+            "6,5": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rasm-d-dh",
+      "name": "D / Dh Rasm",
+      "kind": "consonant",
+      "variants": [
+        {
+          "id": "default",
+          "name": "Default",
+          "cells": {
+            "2,2": "full",
+            "2,3": "full",
+            "2,4": "full",
+            "2,5": "full",
+            "2,6": "full",
+            "4,2": "full",
+            "5,2": "full",
+            "6,2": "full",
+            "3,6": "full",
+            "4,6": "full",
+            "5,6": "full",
+            "6,6": "full",
+            "6,3": "full",
+            "6,4": "full",
+            "6,5": "full"
+          }
+        },
+        {
+          "id": "chamfered",
+          "name": "Chamfered Terminal",
+          "cells": {
+            "3,2": "br",
+            "3,3": "full",
+            "3,4": "full",
+            "3,5": "full",
+            "3,6": "bl",
+            "4,2": "full",
+            "5,2": "full",
+            "4,6": "full",
+            "5,6": "full",
+            "6,2": "tr",
+            "6,3": "full",
+            "6,4": "full",
+            "6,5": "full",
+            "6,6": "tl"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rasm-g-k",
+      "name": "G / K Rasm",
+      "kind": "consonant",
+      "variants": [
+        {
+          "id": "default",
+          "name": "Default",
+          "cells": {
+            "2,3": "full",
+            "2,4": "full",
+            "2,5": "full",
+            "3,2": "full",
+            "4,2": "full",
+            "3,6": "full",
+            "4,6": "full",
+            "5,6": "full",
+            "5,3": "full",
+            "7,5": "full",
+            "7,6": "full",
+            "6,5": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rasm-l",
+      "name": "L Rasm",
+      "kind": "consonant",
+      "variants": [
+        {
+          "id": "default",
+          "name": "Default",
+          "cells": {
+            "2,5": "full",
+            "3,5": "full",
+            "4,5": "full",
+            "5,2": "full",
+            "6,2": "full",
+            "6,3": "full",
+            "6,4": "full",
+            "6,5": "full",
+            "1,2": "full",
+            "1,3": "full",
+            "1,4": "full",
+            "1,5": "full",
+            "4,4": "full",
+            "4,3": "full",
+            "4,2": "full"
+          }
+        },
+        {
+          "id": "tall-arch",
+          "name": "Tall Arch",
+          "flagged": true,
+          "flagNote": "Check tall ascender balance with rail",
+          "cells": {
+            "1,3": "br",
+            "1,4": "full",
+            "1,5": "full",
+            "1,6": "bl",
+            "2,3": "full",
+            "3,3": "full",
+            "2,6": "full",
+            "3,6": "full",
+            "4,6": "full",
+            "5,6": "full",
+            "6,6": "full",
+            "6,3": "full",
+            "6,4": "full",
+            "6,5": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rasm-m",
+      "name": "M Rasm",
+      "kind": "consonant",
+      "variants": [
+        {
+          "id": "default",
+          "name": "Default",
+          "cells": {
+            "2,2": "full",
+            "3,2": "full",
+            "4,2": "full",
+            "2,4": "full",
+            "3,3": "full",
+            "3,4": "full",
+            "4,4": "full",
+            "4,5": "full",
+            "5,5": "full",
+            "6,2": "full",
+            "6,3": "full",
+            "6,4": "full",
+            "6,5": "full",
+            "6,6": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rasm-n",
+      "name": "N Rasm",
+      "kind": "consonant",
+      "variants": [
+        {
+          "id": "default",
+          "name": "Default",
+          "cells": {
+            "2,3": "full",
+            "2,4": "full",
+            "2,5": "full",
+            "2,6": "full",
+            "5,2": "full",
+            "6,2": "full",
+            "3,6": "full",
+            "4,6": "full",
+            "5,6": "full",
+            "6,6": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rasm-q",
+      "name": "Q Rasm",
+      "kind": "consonant",
+      "variants": [
+        {
+          "id": "default",
+          "name": "Default",
+          "cells": {
+            "2,2": "full",
+            "3,2": "full",
+            "4,2": "full",
+            "5,2": "full",
+            "6,2": "full",
+            "6,3": "full",
+            "6,4": "full",
+            "6,5": "full",
+            "6,6": "full",
+            "2,4": "full",
+            "2,5": "full",
+            "2,6": "full",
+            "3,4": "full",
+            "3,6": "full",
+            "4,4": "full",
+            "4,5": "full",
+            "4,6": "full",
+            "5,6": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rasm-r-z",
+      "name": "R / Z Rasm",
+      "kind": "consonant",
+      "variants": [
+        {
+          "id": "default",
+          "name": "Default",
+          "cells": {
+            "2,2": "full",
+            "2,3": "full",
+            "2,4": "full",
+            "2,5": "full",
+            "2,6": "full",
+            "3,6": "full",
+            "4,6": "full",
+            "5,6": "full",
+            "5,2": "full",
+            "5,3": "full",
+            "5,4": "full",
+            "5,5": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rasm-s-sh",
+      "name": "S / Sh Rasm",
+      "kind": "consonant",
+      "variants": [
+        {
+          "id": "default",
+          "name": "Default",
+          "cells": {
+            "2,2": "full",
+            "3,2": "full",
+            "4,2": "full",
+            "5,2": "full",
+            "6,2": "full",
+            "6,3": "full",
+            "6,4": "full",
+            "6,5": "full",
+            "6,6": "full",
+            "6,7": "full",
+            "2,4": "full",
+            "2,5": "full",
+            "2,6": "full",
+            "2,7": "full",
+            "3,4": "full",
+            "3,7": "full",
+            "4,7": "full",
+            "5,7": "full",
+            "3,6": "full",
+            "3,5": "full"
+          }
+        },
+        {
+          "id": "stepped",
+          "name": "Stepped Kufic",
+          "cells": {
+            "2,2": "tr",
+            "3,2": "full",
+            "4,2": "full",
+            "5,2": "full",
+            "6,2": "full",
+            "6,3": "full",
+            "6,4": "full",
+            "6,5": "full",
+            "6,6": "full",
+            "6,7": "full",
+            "2,4": "br",
+            "2,5": "full",
+            "2,6": "full",
+            "2,7": "bl",
+            "3,4": "full",
+            "3,7": "full",
+            "4,5": "full",
+            "4,6": "full",
+            "4,7": "full",
+            "5,7": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rasm-t-th",
+      "name": "T / Th Rasm",
+      "kind": "consonant",
+      "variants": [
+        {
+          "id": "default",
+          "name": "Default",
+          "cells": {
+            "2,2": "full",
+            "3,2": "full",
+            "4,2": "full",
+            "4,3": "full",
+            "3,3": "full",
+            "2,4": "full",
+            "2,5": "full",
+            "2,6": "bl",
+            "3,6": "full",
+            "4,6": "full",
+            "5,6": "full",
+            "6,2": "full",
+            "6,3": "full",
+            "6,4": "full",
+            "6,5": "full",
+            "6,6": "tl"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rasm-v",
+      "name": "V Rasm",
+      "kind": "consonant",
+      "variants": [
+        {
+          "id": "default",
+          "name": "Default",
+          "cells": {
+            "2,2": "full",
+            "2,3": "full",
+            "2,4": "full",
+            "2,5": "full",
+            "2,6": "full",
+            "3,2": "full",
+            "3,6": "full",
+            "4,2": "full",
+            "4,3": "full",
+            "4,4": "full",
+            "4,6": "full",
+            "5,6": "full",
+            "6,2": "full",
+            "6,3": "full",
+            "6,4": "full",
+            "6,5": "full",
+            "6,6": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rasm-y",
+      "name": "Y Rasm",
+      "kind": "consonant",
+      "variants": [
+        {
+          "id": "default",
+          "name": "Default",
+          "cells": {
+            "2,2": "full",
+            "5,2": "full",
+            "5,3": "full",
+            "5,4": "full",
+            "5,5": "full",
+            "1,3": "full",
+            "1,4": "full",
+            "1,5": "full",
+            "1,6": "full",
+            "2,6": "full",
+            "3,6": "full",
+            "4,6": "full",
+            "5,6": "full",
+            "3,3": "full",
+            "4,4": "full",
+            "3,4": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "j-base",
+      "name": "j (forked from Ch / H / J Rasm)",
+      "kind": "consonant",
+      "variants": [
+        {
+          "id": "default",
+          "name": "Default",
+          "cells": {
+            "2,2": "full",
+            "2,3": "full",
+            "2,4": "full",
+            "2,5": "full",
+            "2,6": "full",
+            "3,2": "full",
+            "3,6": "full",
+            "4,6": "full",
+            "5,6": "full",
+            "6,4": "full",
+            "6,5": "full",
+            "6,6": "full"
+          }
+        },
+        {
+          "id": "extended",
+          "name": "Extended Flourish",
+          "cols": 10,
+          "highlightCells": {
+            "2,2": "tl",
+            "4,4": "tl",
+            "4,5": "br"
+          },
+          "flagged": true,
+          "flagNote": "Review extended arch & 45° chamfer terminal",
+          "cells": {
+            "2,2": "tl",
+            "2,3": "full",
+            "2,4": "full",
+            "2,5": "full",
+            "2,6": "full",
+            "2,7": "bl",
+            "3,2": "full",
+            "4,2": "tr",
+            "3,7": "full",
+            "4,7": "full",
+            "5,7": "full",
+            "6,7": "full",
+            "4,4": "tl",
+            "4,5": "br",
+            "5,5": "full",
+            "6,5": "full"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rasm-geminate",
+      "name": "Geminate Bar",
+      "kind": "anchor",
+      "variants": [
+        {
+          "id": "default",
+          "name": "Default",
+          "cells": {
+            "1,2": "full",
+            "2,2": "full",
+            "3,2": "full",
+            "4,2": "full",
+            "5,2": "full"
+          }
+        }
+      ]
+    }
+  ],
+  "letters": [
+    {
+      "id": "E",
+      "label": "' / E",
+      "baseLabel": "' / E",
+      "skeletonId": "rasm-e",
+      "dots": {}
+    },
+    {
+      "id": "b",
+      "label": "b",
+      "baseLabel": "B",
+      "skeletonId": "rasm-b-f",
+      "dots": {}
+    },
+    {
+      "id": "ch",
+      "label": "ch",
+      "baseLabel": "Ch",
+      "skeletonId": "rasm-ch-h-j",
+      "dots": {
+        "3,3": "full",
+        "4,2": "full",
+        "5,3": "full"
+      }
+    },
+    {
+      "id": "d",
+      "label": "d",
+      "baseLabel": "D",
+      "skeletonId": "rasm-d-dh",
+      "dots": {}
+    },
+    {
+      "id": "dh",
+      "label": "dh",
+      "baseLabel": "Dh",
+      "skeletonId": "rasm-d-dh",
+      "dots": {
+        "4,4": "full"
+      }
+    },
+    {
+      "id": "f",
+      "label": "f",
+      "baseLabel": "F",
+      "skeletonId": "rasm-b-f",
+      "dots": {}
+    },
+    {
+      "id": "g",
+      "label": "g",
+      "baseLabel": "G",
+      "skeletonId": "rasm-g-k",
+      "dots": {
+        "4,4": "full"
+      }
+    },
+    {
+      "id": "h",
+      "label": "h",
+      "baseLabel": "H",
+      "skeletonId": "rasm-ch-h-j",
+      "dots": {}
+    },
+    {
+      "id": "j",
+      "label": "j",
+      "baseLabel": "J",
+      "skeletonId": "j-base",
+      "dots": {
+        "1,4": "full"
+      }
+    },
+    {
+      "id": "k",
+      "label": "k",
+      "baseLabel": "K",
+      "skeletonId": "rasm-g-k",
+      "dots": {}
+    },
+    {
+      "id": "l",
+      "label": "l",
+      "baseLabel": "L",
+      "skeletonId": "rasm-l",
+      "dots": {}
+    },
+    {
+      "id": "m",
+      "label": "m",
+      "baseLabel": "M",
+      "skeletonId": "rasm-m",
+      "dots": {}
+    },
+    {
+      "id": "n",
+      "label": "n",
+      "baseLabel": "N",
+      "skeletonId": "rasm-n",
+      "dots": {
+        "4,4": "full"
+      }
+    },
+    {
+      "id": "q",
+      "label": "q",
+      "baseLabel": "Q",
+      "skeletonId": "rasm-q",
+      "dots": {}
+    },
+    {
+      "id": "r",
+      "label": "r",
+      "baseLabel": "R",
+      "skeletonId": "rasm-r-z",
+      "dots": {}
+    },
+    {
+      "id": "s",
+      "label": "s",
+      "baseLabel": "S",
+      "skeletonId": "rasm-s-sh",
+      "dots": {}
+    },
+    {
+      "id": "sh",
+      "label": "sh",
+      "baseLabel": "Sh",
+      "skeletonId": "rasm-s-sh",
+      "dots": {
+        "5,3": "full",
+        "5,4": "full",
+        "5,5": "full"
+      }
+    },
+    {
+      "id": "t",
+      "label": "t",
+      "baseLabel": "T",
+      "skeletonId": "rasm-t-th",
+      "dots": {
+        "3,4": "full",
+        "5,4": "full"
+      }
+    },
+    {
+      "id": "th",
+      "label": "th",
+      "baseLabel": "Th",
+      "skeletonId": "rasm-t-th",
+      "dots": {
+        "3,4": "full",
+        "4,5": "full",
+        "5,4": "full"
+      }
+    },
+    {
+      "id": "v",
+      "label": "v",
+      "baseLabel": "V",
+      "skeletonId": "rasm-v",
+      "dots": {}
+    },
+    {
+      "id": "y",
+      "label": "y",
+      "baseLabel": "Y",
+      "skeletonId": "rasm-y",
+      "dots": {}
+    },
+    {
+      "id": "z",
+      "label": "z",
+      "baseLabel": "Z",
+      "skeletonId": "rasm-r-z",
+      "dots": {
+        "4,7": "full"
+      }
+    },
+    {
+      "id": "gem",
+      "label": "gem",
+      "baseLabel": "Geminate",
+      "skeletonId": "rasm-geminate",
+      "dots": {
+        "1,1": "full",
+        "3,1": "full",
+        "5,1": "full"
+      }
+    }
+  ],
+  "modifiers": [
+    {
+      "id": "a",
+      "tokenKey": "a",
+      "label": "C-a Base",
+      "category": "vowel",
+      "leftCells": {},
+      "middleCells": {},
+      "rightCells": {},
+      "notes": "Inherent unmarked C-a orthographic base (editable in Modifiers tab)"
+    },
+    {
+      "id": "aa",
+      "tokenKey": "aa",
+      "label": "Long Vowel aa",
+      "category": "vowel",
+      "rightCols": 2,
+      "rightCells": {
+        "1,0": "full",
+        "1,1": "bl",
+        "2,1": "full",
+        "3,1": "full",
+        "4,1": "full",
+        "5,1": "full",
+        "6,1": "full",
+        "7,1": "full",
+        "8,0": "full",
+        "8,1": "full"
+      }
+    },
+    {
+      "id": "ai",
+      "tokenKey": "ai",
+      "label": "Vowel ai",
+      "category": "vowel",
+      "middleCols": 3,
+      "middleCells": {
+        "7,0": "tr",
+        "7,1": "full",
+        "7,2": "full",
+        "8,1": "tr",
+        "6,2": "full"
+      }
+    },
+    {
+      "id": "e",
+      "tokenKey": "e",
+      "label": "Vowel e",
+      "category": "vowel",
+      "middleCols": 3,
+      "middleCells": {
+        "7,0": "tr",
+        "7,1": "full",
+        "7,2": "full",
+        "8,1": "tr",
+        "6,2": "full"
+      }
+    },
+    {
+      "id": "au",
+      "tokenKey": "au",
+      "label": "Vowel au",
+      "category": "vowel",
+      "middleCols": 3,
+      "middleCells": {
+        "7,0": "full",
+        "8,0": "tr",
+        "8,1": "full",
+        "8,2": "tl",
+        "6,0": "full"
+      }
+    },
+    {
+      "id": "o",
+      "tokenKey": "o",
+      "label": "Vowel o",
+      "category": "vowel",
+      "middleCols": 3,
+      "middleCells": {
+        "7,0": "full",
+        "8,0": "tr",
+        "8,1": "full",
+        "8,2": "tl",
+        "6,0": "full"
+      }
+    },
+    {
+      "id": "i",
+      "tokenKey": "i",
+      "label": "Vowel i",
+      "category": "vowel",
+      "leftCols": 2,
+      "leftCells": {
+        "0,0": "br",
+        "0,1": "bl",
+        "1,0": "full",
+        "2,0": "full",
+        "3,0": "full",
+        "4,0": "full",
+        "5,0": "full",
+        "6,0": "full",
+        "6,1": "full"
+      }
+    },
+    {
+      "id": "ii",
+      "tokenKey": "ii",
+      "label": "Long Vowel ii",
+      "category": "vowel",
+      "rightCols": 2,
+      "rightCells": {
+        "2,1": "full",
+        "3,1": "full",
+        "4,1": "full",
+        "5,1": "full",
+        "6,1": "full",
+        "7,0": "br",
+        "7,1": "tl",
+        "1,0": "full",
+        "1,1": "bl"
+      }
+    },
+    {
+      "id": "ia",
+      "tokenKey": "ia",
+      "label": "Vowel ia / ya",
+      "category": "vowel",
+      "leftCols": 2,
+      "leftCells": {
+        "1,0": "full",
+        "2,0": "full",
+        "3,0": "full",
+        "4,0": "full",
+        "5,0": "full",
+        "6,0": "full",
+        "7,0": "tr",
+        "7,1": "bl"
+      }
+    },
+    {
+      "id": "iu",
+      "tokenKey": "iu",
+      "label": "Vowel iu / yu",
+      "category": "vowel",
+      "middleCols": 5,
+      "middleCells": {
+        "7,2": "br",
+        "7,3": "full",
+        "7,4": "full",
+        "8,2": "tr"
+      },
+      "rightCols": 3,
+      "rightCells": {
+        "1,1": "full",
+        "1,2": "bl",
+        "2,2": "full",
+        "3,2": "full",
+        "4,2": "full",
+        "5,2": "full",
+        "6,2": "full",
+        "7,0": "full",
+        "7,1": "full",
+        "7,2": "tl"
+      }
+    },
+    {
+      "id": "u",
+      "tokenKey": "u",
+      "label": "Vowel u",
+      "category": "vowel",
+      "leftCols": 2,
+      "leftCells": {
+        "0,0": "br",
+        "0,1": "full",
+        "1,0": "full",
+        "2,0": "full",
+        "3,0": "full",
+        "4,0": "full",
+        "5,0": "full",
+        "6,0": "full",
+        "7,0": "tr",
+        "7,1": "full"
+      },
+      "middleCols": 5,
+      "middleCells": {
+        "7,0": "full",
+        "7,1": "full",
+        "7,2": "full",
+        "7,3": "full",
+        "7,4": "bl",
+        "8,4": "tl"
+      }
+    },
+    {
+      "id": "uu",
+      "tokenKey": "uu",
+      "label": "Long Vowel uu",
+      "category": "vowel",
+      "leftCols": 2,
+      "leftCells": {
+        "1,0": "br",
+        "1,1": "full",
+        "2,0": "full",
+        "3,0": "tr"
+      },
+      "rightCols": 3,
+      "rightCells": {
+        "7,0": "full",
+        "7,1": "full",
+        "7,2": "bl",
+        "8,2": "tl"
+      }
+    },
+    {
+      "id": "ua",
+      "tokenKey": "ua",
+      "label": "Vowel ua / wa",
+      "category": "vowel",
+      "rightCols": 2,
+      "rightCells": {
+        "0,0": "full",
+        "1,0": "full",
+        "2,0": "full",
+        "2,1": "tl"
+      }
+    },
+    {
+      "id": "ui",
+      "tokenKey": "ui",
+      "label": "Vowel ui / wi",
+      "category": "vowel",
+      "leftCols": 2,
+      "leftCells": {
+        "1,0": "full",
+        "2,0": "full",
+        "3,0": "full",
+        "4,0": "full",
+        "5,0": "full",
+        "6,0": "full",
+        "7,0": "full",
+        "8,0": "tr",
+        "0,1": "full",
+        "0,0": "br"
+      },
+      "middleCols": 5,
+      "middleCells": {
+        "7,2": "full",
+        "7,3": "full",
+        "7,4": "full",
+        "0,0": "full",
+        "0,1": "full",
+        "0,2": "full",
+        "0,3": "full",
+        "0,4": "full"
+      },
+      "rightCols": 2,
+      "rightCells": {
+        "1,1": "full",
+        "2,1": "full",
+        "3,1": "full",
+        "4,1": "full",
+        "5,1": "full",
+        "6,1": "full",
+        "7,0": "full",
+        "7,1": "tl",
+        "0,0": "full",
+        "0,1": "bl"
+      }
+    },
+    {
+      "id": "final",
+      "tokenKey": "#",
+      "label": "Word Final -#",
+      "category": "final",
+      "rightCols": 3,
+      "rightCells": {},
+      "middleCols": 5,
+      "middleCells": {
+        "7,1": "br",
+        "8,1": "tr",
+        "8,2": "bl",
+        "7,2": "tl"
+      }
+    },
+    {
+      "id": "geminate-3",
+      "tokenKey": "^3",
+      "label": "Geminate",
+      "category": "geminate",
+      "leftCols": 2,
+      "leftCells": {
+        "1,0": "full",
+        "3,0": "full",
+        "5,0": "full"
+      },
+      "notes": "Doubles the consonant (three dots in left zone with 1px gap)"
+    }
+  ],
+  "phrases": [
+    {
+      "id": "e-lisnidh",
+      "name": "E Lisnidh",
+      "notation": "y:ai l:i s+n:i dh#",
+      "notes": "Dune: Part 3 War Chant repeating border motif (vocative E spelled etymologically as yai)"
+    },
+    {
+      "id": "addaam-reshii-a-zaanta",
+      "name": "Addaam reshii a-zaanta",
+      "notation": "E d^3:aa m# r:e sh:ii E z:aa n+t:a",
+      "notes": "Tests geminate d^3:aa, word-final m#, long sh:ii, and zero-gap n+t conjunct"
+    },
+    {
+      "id": "wa-nwa",
+      "name": "wa (spelled nwa)",
+      "notation": "n:ua",
+      "notes": "Preposition wa (\"in front of / before\"), spelled etymologically as n + ua/wa"
+    },
+    {
+      "id": "bs-bsh",
+      "name": "bs / bsh Dot-Drop",
+      "notation": "b!+s b!+sh",
+      "notes": "Demonstrates b dot suppression in bs and bsh conjuncts"
+    },
+    {
+      "id": "ch-h-j",
+      "name": "Ch / H / J Set",
+      "notation": "ch:a h:a j:a",
+      "notes": "Shared rasm disambiguated by dot position"
+    },
+    {
+      "id": "shared-sets",
+      "name": "Shared Rasm Table",
+      "notation": "b:a f:a g:a k:a r:a z:a t:a th:a",
+      "notes": "Demonstrates all shared Chakobsa rasm sets from the orthography table"
+    },
+    {
+      "id": "geminate-long",
+      "name": "Geminate & Long Vowel",
+      "notation": "t^3:a n:ii E:aa",
+      "notes": "Geminate 3-dot mark in col 0, expanded ii long vowel, and glottal + aa long vowel"
+    }
+  ]
+}
