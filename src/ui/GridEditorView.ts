@@ -870,10 +870,16 @@ export class GridEditorView {
     const guidesGroup = document.createElement('div');
     guidesGroup.className = 'tool-group';
     const railRowNum = lib.gridConfig.rows - lib.gridConfig.railRowOffsetFromBottom;
+    const subStartRowNum = railRowNum + 1;
+    const subLastRowNum = lib.gridConfig.rows - 1;
+    const subLabel =
+      subStartRowNum < subLastRowNum
+        ? `Rows ${subStartRowNum}–${subLastRowNum} Sub`
+        : `Row ${subLastRowNum} Sub`;
     const guideItems: Array<{ key: keyof ZoneGuideState; label: string }> = [
       { key: 'tickLane', label: 'Col 0 Ticks' },
       { key: 'railLane', label: `Row ${railRowNum} Rail` },
-      { key: 'subBaseline', label: `Row ${lib.gridConfig.rows - 1} Sub` },
+      { key: 'subBaseline', label: subLabel },
       { key: 'gridLines', label: 'Grid' },
     ];
     for (const g of guideItems) {
@@ -984,7 +990,7 @@ export class GridEditorView {
       ? lib.gridConfig.defaultCols + (modifier.widthDelta ?? 0)
       : (variant?.cols ?? skeleton?.defaultCols ?? lib.gridConfig.defaultCols);
     const railRow = rows - lib.gridConfig.railRowOffsetFromBottom;
-    const subRow = rows - 1;
+    const subStartRow = railRow >= 0 ? railRow + 1 : rows - 1;
 
     const width = cols * s;
     const height = rows * s;
@@ -1014,9 +1020,9 @@ export class GridEditorView {
         `<rect x="0" y="${railRow * s}" width="${width}" height="${s}" fill="${accentColor}" fill-opacity="${dark ? '0.13' : '0.09'}" pointer-events="none"/>`,
       );
     }
-    if (this.zones.subBaseline && subRow >= 0 && subRow < rows) {
+    if (this.zones.subBaseline && subStartRow >= 0 && subStartRow < rows) {
       parts.push(
-        `<rect x="0" y="${subRow * s}" width="${width}" height="${s}" fill="${subTintColor}" fill-opacity="${dark ? '0.12' : '0.08'}" pointer-events="none"/>`,
+        `<rect x="0" y="${subStartRow * s}" width="${width}" height="${(rows - subStartRow) * s}" fill="${subTintColor}" fill-opacity="${dark ? '0.12' : '0.08'}" pointer-events="none"/>`,
       );
     }
 

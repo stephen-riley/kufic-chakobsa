@@ -105,18 +105,18 @@ describe('SVG renderer', () => {
 
   it('supports dotMode normal, minimized (0.4x centered), and hidden', () => {
     const lib = createSeedLibrary();
-    // j dot is at '0,3' -> with cellSize = 20, origin (60, 0)
+    // j dot is at '1,4' -> with cellSize = 20, origin (80, 20)
     const tile = composeLetterTile(lib, { letterId: 'j', modifiers: [] }, defaultOpts);
 
     const normalSvg = renderTileSvg(tile, { ...defaultOpts, dotMode: 'normal' });
     expect(normalSvg).toContain(
-      '<g data-layer="dots"><rect x="60" y="0" width="20" height="20" fill="#000000" /></g>',
+      '<g data-layer="dots"><rect x="80" y="20" width="20" height="20" fill="#000000" /></g>',
     );
 
     const minSvg = renderTileSvg(tile, { ...defaultOpts, dotMode: 'minimized' });
-    // 0.4 * 20 = 8, offset = 0.3 * 20 = 6 -> (66, 6)
+    // 0.4 * 20 = 8, offset = 0.3 * 20 = 6 -> (86, 26)
     expect(minSvg).toContain(
-      '<g data-layer="dots"><rect x="66" y="6" width="8" height="8" fill="#000000" /></g>',
+      '<g data-layer="dots"><rect x="86" y="26" width="8" height="8" fill="#000000" /></g>',
     );
 
     const hiddenSvg = renderTileSvg(tile, { ...defaultOpts, dotMode: 'hidden' });

@@ -5,10 +5,10 @@ A zero-runtime-dependency, strictly Left-to-Right (LTR) technical drafting envir
 ## Architecture & Stack
 
 - **Runtime:** Vite + TypeScript (strict `ES2022`) + vanilla DOM / SVG / Canvas (`0` runtime dependencies).
-- **Persistence:** `localStorage` autosave (`kufic-chakobsa.library.v4`), 50-step Undo/Redo (`Cmd/Ctrl+Z`, `Cmd/Ctrl+Shift+Z` / `Ctrl+Y`), and validated JSON Import/Export.
+- **Persistence:** `localStorage` autosave (`kufic-chakobsa.library.v7`), 50-step Undo/Redo (`Cmd/Ctrl+Z`, `Cmd/Ctrl+Shift+Z` / `Ctrl+Y`), and validated JSON Import/Export.
 - **Core Modules:**
   - `src/model/` — TypeScript contracts (`types.ts`) and pure shared-*rasm* / variant / horizontal-shift operations (`skeletonSets.ts`).
-  - `src/data/seedLibrary.ts` — Seeded `7×7` Chakobsa library covering all 22 base Chakobsa characters (`' / E`, `b`, `ch`, `d`, `dh`, `f`, `g`, `h`, `j`, `k`, `l`, `m`, `n`, `q`, `r`, `s`, `sh`, `t`, `th`, `v`, `y`, `z`, plus wide `EE`) in orthography-document order, shared skeleton sets (`Ch/H/J`, `B/F`, `D/Dh`, `G/K`, `R/Z`, `S/Sh`, `T/Th`), all 14 vowels in document order, `#`, single geminate `^3`, and phrase presets.
+  - `src/data/seedLibrary.ts` — Seeded `9×9` Chakobsa library covering all 22 base Chakobsa characters (`' / E`, `b`, `ch`, `d`, `dh`, `f`, `g`, `h`, `j`, `k`, `l`, `m`, `n`, `q`, `r`, `s`, `sh`, `t`, `th`, `v`, `y`, `z`, plus wide `EE` and standalone `gem`) in orthography-document order, shared skeleton sets (`Ch/H`, `B/F`, `D/Dh`, `G/K`, `R/Z`, `S/Sh`, `T/Th`), all 14 vowels in document order, `#`, single geminate `^3`, and phrase presets.
   - `src/engine/` — Notation parser/serializer (`parser.ts`) and tile/cluster/frame composition engine (`composer.ts`).
   - `src/render/` — Pure SVG layer renderer (`svgRenderer.ts`) and SVG / `1×..4×` PNG exporters (`exporters.ts`).
   - `src/state/store.ts` — Reactive store, history stack, and strict structural JSON validator.
@@ -18,13 +18,13 @@ A zero-runtime-dependency, strictly Left-to-Right (LTR) technical drafting envir
 
 ## Grid Anatomy & Cell Shapes
 
-Each glyph tile sits on a configurable unit grid of height `N ∈ {5, 7, 9, 11}` (default `7`) and per-variant column width `5..16` (default `7`):
+Each glyph tile sits on a configurable unit grid of height `N ∈ {5, 7, 9, 11}` (default `9`) and per-variant column width `5..16` (default `9`):
 
 | Zone | Coordinates | Purpose |
 | :--- | :--- | :--- |
 | **Left Tick Lane** | `col = 0` | Geminate 3-dot mark `^3` (kept clear of consonant strokes) |
-| **Connector Rail** | `railRow = N - 2` (row `5` in `7×7`) | Horizontal baseline rail linking clusters and frames |
-| **Sub-Baseline Lane** | `row = N - 1` (row `6` in `7×7`) | Lower dots (`j`, `b`) and sub-baseline vowel marks (`i`, `e`, `#`) |
+| **Connector Rail** | `railRow = N - 3` (row `6` in `9×9`) | Horizontal baseline rail linking clusters and frames |
+| **Sub-Baseline Lane** | `rows > railRow` (rows `7–8` in `9×9`) | Sub-baseline vowel marks (`ai`, `e`, `au`, `o`, `i`, `#`) and deep descenders |
 
 Cells support five Square Kufic geometric primitives (`CellShape`):
 - `full` — full square cell (`<rect>`)
@@ -70,10 +70,10 @@ Phrases are written strictly **Left-to-Right (LTR)** as space-separated clusters
 | `#` or `:#` | Apply word-final mark (`#`) | `dh#` |
 | `^3` | Apply 3-dot geminate doubling mark in `col 0` (standalone letter `gem` also available) | `t^3:a` |
 
-- **Proportional Phrase Rendering & Conjuncts:** Letters and modifiers are edited on the full `7×7` grid, while the Phrase & Frame Composer renders proportionally by trimming empty leading/trailing columns per glyph (`1`-column gap between glyphs, `0`-column gap inside `+` conjuncts so adjacent consonants touch directly). Vowel modifiers inside a `+` conjunct apply only to the last consonant letter.
+- **Proportional Phrase Rendering & Conjuncts:** Letters and modifiers are edited on the full `9×9` grid, while the Phrase & Frame Composer renders proportionally by trimming empty leading/trailing columns per glyph (`1`-column gap between glyphs, `0`-column gap inside `+` conjuncts so adjacent consonants touch directly). Vowel modifiers inside a `+` conjunct apply only to the last consonant letter.
 - **Orthographic Base vs Bare Consonants:** Consonant letters display their bare consonant label (`B`, `Ch`, `D`, `Dh`, `J`, `L`, etc.; the inherent `a` is implied) in the Grid Editor and Specimen Sheet (`C-a Base` toggle). Phrase composition always uses `showCaBase: false` so bare consonants in phrases like `b!+s` or `dh#` remain unmarked unless `:a` is explicitly written.
 - **Horizontal Symbol Shifting:** Use `← Shift` and `Shift →` in the Grid Editor toolbar to nudge all cells of the active symbol (or modifier) left/right by 1 column without cropping at grid edges.
-- **Wide Modifiers (`widthDelta`):** Long vowels (`aa`, `ii`) expand tile width by `widthDelta: 3` (`7 -> 10` columns) cleanly to the right.
+- **Wide Modifiers (`widthDelta`):** Long vowels (`aa`, `ii`) expand tile width by `widthDelta: 3` (`9 -> 12` columns) cleanly to the right.
 
 ---
 

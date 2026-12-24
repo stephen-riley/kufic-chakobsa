@@ -71,12 +71,12 @@ describe('skeletonSets pure domain operations', () => {
 
       // Distinct dots and labels preserved
       expect(getLetter(combined, 'ch').dots).toEqual({
-        '2,2': 'full',
-        '3,1': 'full',
+        '3,3': 'full',
         '4,2': 'full',
+        '5,3': 'full',
       });
       expect(getLetter(combined, 'h').dots).toEqual({});
-      expect(getLetter(combined, 'j').dots).toEqual({ '0,3': 'full' });
+      expect(getLetter(combined, 'j').dots).toEqual({ '1,4': 'full' });
       expect(getLetter(combined, 'h').dotOffsetsByVariant).toEqual({
         default: { dRow: 0, dCol: 1 },
       });
@@ -136,29 +136,29 @@ describe('skeletonSets pure domain operations', () => {
       expect(forkedSkel.defaultCols).toBe(7);
       expect(forkedSkel.variants).toEqual(origSkel.variants);
       expect(forkedSkel.variants[0]!.railCells).toEqual({ '5,1': 'full', '5,2': 'bl' });
-      expect(forkedSkel.variants[1]!.cols).toBe(8);
+      expect(forkedSkel.variants[1]!.cols).toBe(10);
       expect(forkedSkel.variants[1]!.flagged).toBe(true);
       expect(forkedSkel.variants[1]!.flagNote).toBe(
         'Review extended arch & 45° chamfer terminal',
       );
       expect(forkedSkel.variants[1]!.highlightCells).toEqual({
-        '1,1': 'tl',
-        '3,3': 'tl',
-        '3,4': 'br',
+        '2,2': 'tl',
+        '4,4': 'tl',
+        '4,5': 'br',
       });
 
       // Mutating forked ch skeleton data does not affect h/j skeleton
       forkedSkel.variants[0]!.cells['0,0'] = 'full';
       forkedSkel.variants[0]!.railCells!['5,3'] = 'tr';
       forkedSkel.variants[1]!.highlightCells!['2,2'] = 'bl';
-      forkedSkel.variants[1]!.cols = 10;
+      forkedSkel.variants[1]!.cols = 12;
       forkedSkel.variants[1]!.flagged = false;
       forkedSkel.variants[1]!.flagNote = 'Updated note';
 
       expect(origSkel.variants[0]!.cells['0,0']).toBeUndefined();
       expect(origSkel.variants[0]!.railCells!['5,3']).toBeUndefined();
-      expect(origSkel.variants[1]!.highlightCells!['2,2']).toBeUndefined();
-      expect(origSkel.variants[1]!.cols).toBe(8);
+      expect(origSkel.variants[1]!.highlightCells!['2,2']).toBe('tl');
+      expect(origSkel.variants[1]!.cols).toBe(10);
       expect(origSkel.variants[1]!.flagged).toBe(true);
       expect(origSkel.variants[1]!.flagNote).toBe(
         'Review extended arch & 45° chamfer terminal',
@@ -279,25 +279,30 @@ describe('skeletonSets pure domain operations', () => {
   describe('horizontal symbol & modifier shift', () => {
     it('shifts skeleton, dots, and highlights left/right and prevents clipping at edges', () => {
       const lib = createSeedLibrary();
-      // rasm-e starts at col 1 ('3,1') and ends at col 4 ('1,4', '2,4', '3,4')
+      // rasm-e starts at col 2 ('4,2') and ends at col 5 ('2,5'..'4,5')
       expect(canShiftSymbolHorizontal(lib, 'rasm-e', 'default', -1)).toBe(true);
       expect(canShiftSymbolHorizontal(lib, 'rasm-e', 'default', 1)).toBe(true);
 
-      const shiftedLeft = shiftSymbolHorizontal(lib, 'rasm-e', 'default', -1);
-      const eSkel = getSkeleton(shiftedLeft, 'rasm-e').variants[0]!;
-      expect(eSkel.cells['1,2']).toBe('full');
-      expect(eSkel.cells['1,3']).toBe('full');
-      expect(eSkel.cells['2,1']).toBe('full');
-      expect(eSkel.cells['3,0']).toBe('full');
+      const shiftedLeft2 = shiftSymbolHorizontal(
+        shiftSymbolHorizontal(lib, 'rasm-e', 'default', -1),
+        'rasm-e',
+        'default',
+        -1,
+      );
+      const eSkel = getSkeleton(shiftedLeft2, 'rasm-e').variants[0]!;
+      expect(eSkel.cells['2,2']).toBe('full');
+      expect(eSkel.cells['2,3']).toBe('full');
+      expect(eSkel.cells['3,1']).toBe('full');
+      expect(eSkel.cells['4,0']).toBe('full');
       // Now at col 0, further left shift is blocked
-      expect(canShiftSymbolHorizontal(shiftedLeft, 'rasm-e', 'default', -1)).toBe(false);
-      expect(() => shiftSymbolHorizontal(shiftedLeft, 'rasm-e', 'default', -1)).toThrow();
+      expect(canShiftSymbolHorizontal(shiftedLeft2, 'rasm-e', 'default', -1)).toBe(false);
+      expect(() => shiftSymbolHorizontal(shiftedLeft2, 'rasm-e', 'default', -1)).toThrow();
 
       // Also shifts letter dots cleanly for shared rasm (d & dh)
       const shiftedDh = shiftSymbolHorizontal(lib, 'rasm-d-dh', 'default', -1);
-      expect(getLetter(shiftedDh, 'dh').dots).toEqual({ '3,2': 'full' });
+      expect(getLetter(shiftedDh, 'dh').dots).toEqual({ '4,3': 'full' });
       // Original library not mutated
-      expect(getLetter(lib, 'dh').dots).toEqual({ '3,3': 'full' });
+      expect(getLetter(lib, 'dh').dots).toEqual({ '4,4': 'full' });
     });
 
     it('shifts modifier cells horizontally and enforces grid bounds', () => {
@@ -305,7 +310,18 @@ describe('skeletonSets pure domain operations', () => {
       expect(canShiftModifierHorizontal(lib, 'i', -1)).toBe(true);
       const shifted = shiftModifierHorizontal(lib, 'i', -1);
       const modI = shifted.modifiers.find((m) => m.id === 'i')!;
-      expect(modI.cells).toEqual({ '6,3': 'full', '6,4': 'bl' });
+      expect(modI.cells).toEqual({
+        '6,0': 'full',
+        '5,0': 'full',
+        '4,0': 'full',
+        '3,0': 'full',
+        '2,0': 'full',
+        '1,0': 'full',
+        '0,0': 'br',
+        '0,1': 'bl',
+        '6,1': 'full',
+        '6,2': 'full',
+      });
 
       // ^3 geminate is already at col 0
       expect(canShiftModifierHorizontal(lib, 'geminate-3', -1)).toBe(false);

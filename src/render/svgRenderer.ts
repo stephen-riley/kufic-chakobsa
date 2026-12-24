@@ -144,10 +144,10 @@ function renderGridGuides(
     );
   }
 
-  const subBaselineRow = rows - 1;
-  if (subBaselineRow >= 0 && subBaselineRow < rows) {
+  const subStartRow = railRow >= 0 ? railRow + 1 : rows - 1;
+  if (subStartRow >= 0 && subStartRow < rows) {
     parts.push(
-      `<rect x="${fmt(offsetX)}" y="${fmt(offsetY + subBaselineRow * s)}" width="${fmt(width)}" height="${fmt(s)}" fill="${subFill}" fill-opacity="${darkMode ? '0.12' : '0.08'}" />`,
+      `<rect x="${fmt(offsetX)}" y="${fmt(offsetY + subStartRow * s)}" width="${fmt(width)}" height="${fmt((rows - subStartRow) * s)}" fill="${subFill}" fill-opacity="${darkMode ? '0.12' : '0.08'}" />`,
     );
   }
 
