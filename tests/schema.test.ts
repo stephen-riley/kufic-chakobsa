@@ -175,6 +175,18 @@ describe('glyph-library.schema.json validation', () => {
         (lib as unknown as Record<string, unknown>).extraField = true;
       },
     },
+    {
+      name: 'invalid ModifierPreset.leftCols below 1',
+      mutate: (lib) => {
+        lib.modifiers[0]!.leftCols = 0;
+      },
+    },
+    {
+      name: 'invalid ModifierPreset.rightCols above 12',
+      mutate: (lib) => {
+        lib.modifiers[0]!.rightCols = 13;
+      },
+    },
   ];
 
   it.each(invalidCases)('rejects invalid fixture: $name', ({ mutate }) => {

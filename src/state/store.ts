@@ -10,7 +10,7 @@ import {
   type RenderOptions,
 } from '../model/types';
 
-export const STORAGE_KEY = 'kufic-chakobsa.library.v7';
+export const STORAGE_KEY = 'kufic-chakobsa.library.v11';
 const LEGACY_STORAGE_KEYS = [
   'kufic-chakobsa.library.v1',
   'kufic-chakobsa.library.v2',
@@ -18,6 +18,10 @@ const LEGACY_STORAGE_KEYS = [
   'kufic-chakobsa.library.v4',
   'kufic-chakobsa.library.v5',
   'kufic-chakobsa.library.v6',
+  'kufic-chakobsa.library.v7',
+  'kufic-chakobsa.library.v8',
+  'kufic-chakobsa.library.v9',
+  'kufic-chakobsa.library.v10',
 ];
 export const MAX_HISTORY = 50;
 
@@ -308,7 +312,22 @@ export function validateLibrary(
     }
     const extra = checkAllowedKeys(
       mod,
-      ['id', 'tokenKey', 'label', 'category', 'cells', 'widthDelta', 'flagged', 'notes'],
+      [
+        'id',
+        'tokenKey',
+        'label',
+        'category',
+        'cells',
+        'leftCells',
+        'leftCols',
+        'middleCells',
+        'middleCols',
+        'rightCells',
+        'rightCols',
+        'widthDelta',
+        'flagged',
+        'notes',
+      ],
       path,
     );
     if (extra) {
@@ -326,9 +345,32 @@ export function validateLibrary(
     if (typeof mod.category !== 'string' || !VALID_MOD_CATEGORIES.has(mod.category)) {
       return { ok: false, error: `${path}.category must be "vowel", "final", or "geminate"` };
     }
-    const cellsErr = validateCellMap(mod.cells, `${path}.cells`);
-    if (cellsErr) {
-      return { ok: false, error: cellsErr };
+    if (mod.cells !== undefined) {
+      const cellsErr = validateCellMap(mod.cells, `${path}.cells`);
+      if (cellsErr) {
+        return { ok: false, error: cellsErr };
+      }
+    }
+    if (mod.leftCells !== undefined) {
+      const err = validateCellMap(mod.leftCells, `${path}.leftCells`);
+      if (err) return { ok: false, error: err };
+    }
+    if (mod.leftCols !== undefined && !isIntInRange(mod.leftCols, 1, 12)) {
+      return { ok: false, error: `${path}.leftCols must be an integer in 1..12` };
+    }
+    if (mod.middleCells !== undefined) {
+      const err = validateCellMap(mod.middleCells, `${path}.middleCells`);
+      if (err) return { ok: false, error: err };
+    }
+    if (mod.middleCols !== undefined && !isIntInRange(mod.middleCols, 1, 12)) {
+      return { ok: false, error: `${path}.middleCols must be an integer in 1..12` };
+    }
+    if (mod.rightCells !== undefined) {
+      const err = validateCellMap(mod.rightCells, `${path}.rightCells`);
+      if (err) return { ok: false, error: err };
+    }
+    if (mod.rightCols !== undefined && !isIntInRange(mod.rightCols, 1, 12)) {
+      return { ok: false, error: `${path}.rightCols must be an integer in 1..12` };
     }
     if (mod.widthDelta !== undefined && !isIntInRange(mod.widthDelta, 0, 8)) {
       return { ok: false, error: `${path}.widthDelta must be an integer in 0..8` };
@@ -442,6 +484,7 @@ export class Store {
         railSameColor: false,
         darkMode: resolveTheme(loadThemePreference()) === 'dark',
         interGlyphGap: 1,
+        proportional: true,
         showCaBase: true,
         showGuides: true,
         showHighlights: true,

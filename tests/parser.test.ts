@@ -16,7 +16,7 @@ describe('phrase parser & serializer', () => {
       'E l:i s+n:i dh#',
       'b!+s b!+sh',
       'ch:a h:a j:a',
-      't^3:a n:ii EE',
+      't^3:a n:ii E:aa',
       'l@extended:ii#',
     ];
 

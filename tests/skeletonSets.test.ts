@@ -279,24 +279,22 @@ describe('skeletonSets pure domain operations', () => {
   describe('horizontal symbol & modifier shift', () => {
     it('shifts skeleton, dots, and highlights left/right and prevents clipping at edges', () => {
       const lib = createSeedLibrary();
-      // rasm-e starts at col 2 ('4,2') and ends at col 5 ('2,5'..'4,5')
+      // rasm-e starts at col 3 ('2,3'..'6,3') and ends at col 5 ('1,5'..'4,5')
       expect(canShiftSymbolHorizontal(lib, 'rasm-e', 'default', -1)).toBe(true);
       expect(canShiftSymbolHorizontal(lib, 'rasm-e', 'default', 1)).toBe(true);
 
-      const shiftedLeft2 = shiftSymbolHorizontal(
-        shiftSymbolHorizontal(lib, 'rasm-e', 'default', -1),
-        'rasm-e',
-        'default',
-        -1,
-      );
-      const eSkel = getSkeleton(shiftedLeft2, 'rasm-e').variants[0]!;
-      expect(eSkel.cells['2,2']).toBe('full');
-      expect(eSkel.cells['2,3']).toBe('full');
-      expect(eSkel.cells['3,1']).toBe('full');
-      expect(eSkel.cells['4,0']).toBe('full');
+      let shiftedLeft = lib;
+      for (let i = 0; i < 3; i += 1) {
+        shiftedLeft = shiftSymbolHorizontal(shiftedLeft, 'rasm-e', 'default', -1);
+      }
+      const eSkel = getSkeleton(shiftedLeft, 'rasm-e').variants[0]!;
+      expect(eSkel.cells['1,1']).toBe('full');
+      expect(eSkel.cells['1,2']).toBe('full');
+      expect(eSkel.cells['2,0']).toBe('full');
+      expect(eSkel.cells['6,0']).toBe('full');
       // Now at col 0, further left shift is blocked
-      expect(canShiftSymbolHorizontal(shiftedLeft2, 'rasm-e', 'default', -1)).toBe(false);
-      expect(() => shiftSymbolHorizontal(shiftedLeft2, 'rasm-e', 'default', -1)).toThrow();
+      expect(canShiftSymbolHorizontal(shiftedLeft, 'rasm-e', 'default', -1)).toBe(false);
+      expect(() => shiftSymbolHorizontal(shiftedLeft, 'rasm-e', 'default', -1)).toThrow();
 
       // Also shifts letter dots cleanly for shared rasm (d & dh)
       const shiftedDh = shiftSymbolHorizontal(lib, 'rasm-d-dh', 'default', -1);
@@ -305,27 +303,26 @@ describe('skeletonSets pure domain operations', () => {
       expect(getLetter(lib, 'dh').dots).toEqual({ '4,4': 'full' });
     });
 
-    it('shifts modifier cells horizontally and enforces grid bounds', () => {
+    it('shifts modifier cells horizontally per zone and enforces grid bounds', () => {
       const lib = createSeedLibrary();
-      expect(canShiftModifierHorizontal(lib, 'i', -1)).toBe(true);
-      const shifted = shiftModifierHorizontal(lib, 'i', -1);
-      const modI = shifted.modifiers.find((m) => m.id === 'i')!;
-      expect(modI.cells).toEqual({
-        '6,0': 'full',
-        '5,0': 'full',
-        '4,0': 'full',
-        '3,0': 'full',
-        '2,0': 'full',
-        '1,0': 'full',
-        '0,0': 'br',
-        '0,1': 'bl',
-        '6,1': 'full',
-        '6,2': 'full',
-      });
+      // aa right zone: cols 0..1 blank separator, cols 2..3 hold stroke
+      expect(canShiftModifierHorizontal(lib, 'aa', -1, 'right')).toBe(true);
+      expect(canShiftModifierHorizontal(lib, 'aa', 1, 'right')).toBe(false);
+      const shifted1 = shiftModifierHorizontal(lib, 'aa', -1, 'right');
+      const shifted2 = shiftModifierHorizontal(shifted1, 'aa', -1, 'right');
+      const modAa = shifted2.modifiers.find((m) => m.id === 'aa')!;
+      expect(modAa.rightCells?.['1,0']).toBe('full');
+      expect(modAa.rightCells?.['1,1']).toBe('bl');
+      expect(canShiftModifierHorizontal(shifted2, 'aa', -1, 'right')).toBe(false);
 
-      // ^3 geminate is already at col 0
-      expect(canShiftModifierHorizontal(lib, 'geminate-3', -1)).toBe(false);
-      expect(() => shiftModifierHorizontal(lib, 'geminate-3', -1)).toThrow();
+      // Middle zone of ai already touches col 0 and col 2 on 3-wide grid
+      expect(canShiftModifierHorizontal(lib, 'ai', -1, 'middle')).toBe(false);
+      expect(canShiftModifierHorizontal(lib, 'ai', 1, 'middle')).toBe(false);
+
+      // ^3 geminate left zone is already at col 0 on 2-wide grid
+      expect(canShiftModifierHorizontal(lib, 'geminate-3', -1, 'left')).toBe(false);
+      expect(() => shiftModifierHorizontal(lib, 'geminate-3', -1, 'left')).toThrow();
+      expect(canShiftModifierHorizontal(lib, 'geminate-3', 1, 'left')).toBe(true);
     });
   });
 });

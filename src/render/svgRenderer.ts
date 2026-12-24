@@ -1,4 +1,4 @@
-import { composeLetterTile } from '../engine/composer';
+import { buildSpecimenToken, composeLetterTile } from '../engine/composer';
 import { getLettersForSkeleton } from '../model/skeletonSets';
 import {
   parseCellKey,
@@ -249,7 +249,7 @@ export function renderTileInnerGroups(
         s,
         offsetX,
         offsetY,
-        [0],
+        options.proportional ? [] : [0],
         Boolean(options.darkMode),
       ),
     );
@@ -478,19 +478,57 @@ interface SpecimenItem {
   tile: ComposedTile;
 }
 
+function composeSpecimenItemTile(
+  lib: GlyphLibrary,
+  letterId: string,
+  baseLabel: string,
+  label: string,
+  options: RenderOptions,
+  vowelModifier: string | undefined,
+  variantId?: string,
+): { title: string; tile: ComposedTile } {
+  if (vowelModifier === undefined) {
+    return {
+      title: options.showCaBase ? baseLabel : label,
+      tile: composeLetterTile(lib, { letterId, variantId, modifiers: [] }, options),
+    };
+  }
+  const { token, showCaBase } = buildSpecimenToken(letterId, vowelModifier, variantId);
+  const title =
+    vowelModifier === 'a'
+      ? baseLabel
+      : vowelModifier === ''
+        ? label
+        : vowelModifier === '#'
+          ? `${label}#`
+          : `${label}:${vowelModifier}`;
+  return {
+    title,
+    tile: composeLetterTile(lib, token, { ...options, showCaBase }),
+  };
+}
+
 function collectSpecimenItems(
   lib: GlyphLibrary,
   options: RenderOptions,
   filter: SpecimenFilter,
+  vowelModifier?: string,
 ): SpecimenItem[] {
   const skeletonById = new Map(lib.skeletons.map((s) => [s.id, s]));
   const items: SpecimenItem[] = [];
 
   if (filter === 'all') {
     for (const letter of lib.letters) {
-      const tile = composeLetterTile(lib, { letterId: letter.id, modifiers: [] }, options);
+      const { title, tile } = composeSpecimenItemTile(
+        lib,
+        letter.id,
+        letter.baseLabel,
+        letter.label,
+        options,
+        vowelModifier,
+      );
       items.push({
-        title: options.showCaBase ? letter.baseLabel : letter.label,
+        title,
         subtitle: `${tile.skeleton.name} · ${tile.variant.name}`,
         flagged: Boolean(tile.variant.flagged),
         tile,
@@ -509,9 +547,16 @@ function collectSpecimenItems(
       if (!sharedSkeletonIds.has(letter.skeletonId)) {
         continue;
       }
-      const tile = composeLetterTile(lib, { letterId: letter.id, modifiers: [] }, options);
+      const { title, tile } = composeSpecimenItemTile(
+        lib,
+        letter.id,
+        letter.baseLabel,
+        letter.label,
+        options,
+        vowelModifier,
+      );
       items.push({
-        title: options.showCaBase ? letter.baseLabel : letter.label,
+        title,
         subtitle: `${tile.skeleton.name} · ${tile.variant.name}`,
         flagged: Boolean(tile.variant.flagged),
         tile,
@@ -530,13 +575,17 @@ function collectSpecimenItems(
         if (!variant.flagged) {
           continue;
         }
-        const tile = composeLetterTile(
+        const { title, tile } = composeSpecimenItemTile(
           lib,
-          { letterId: letter.id, variantId: variant.id, modifiers: [] },
+          letter.id,
+          letter.baseLabel,
+          letter.label,
           options,
+          vowelModifier,
+          variant.id,
         );
         items.push({
-          title: options.showCaBase ? letter.baseLabel : letter.label,
+          title,
           subtitle: `${variant.name}`,
           flagged: true,
           tile,
@@ -553,13 +602,17 @@ function collectSpecimenItems(
       continue;
     }
     for (const variant of skeleton.variants) {
-      const tile = composeLetterTile(
+      const { title, tile } = composeSpecimenItemTile(
         lib,
-        { letterId: letter.id, variantId: variant.id, modifiers: [] },
+        letter.id,
+        letter.baseLabel,
+        letter.label,
         options,
+        vowelModifier,
+        variant.id,
       );
       items.push({
-        title: options.showCaBase ? letter.baseLabel : letter.label,
+        title,
         subtitle: variant.name,
         flagged: Boolean(variant.flagged),
         tile,
@@ -573,10 +626,11 @@ export function renderSpecimenSvg(
   lib: GlyphLibrary,
   options: RenderOptions,
   filter: SpecimenFilter = 'all',
+  vowelModifier?: string,
 ): string {
   const s = options.cellSize ?? 16;
   const clean = options.monochromeClean === true;
-  const items = collectSpecimenItems(lib, options, filter);
+  const items = collectSpecimenItems(lib, options, filter, vowelModifier);
 
   const colsPerRow = 4;
   const outerPad = 20;

@@ -1,5 +1,5 @@
 import { getModifierReferenceGlyphUrl, getReferenceGlyphUrl } from '../data/referenceGlyphs';
-import { composeLetterTile } from '../engine/composer';
+import { composeLetterTile, composeModifierZonePreview } from '../engine/composer';
 import { serializeToken } from '../engine/parser';
 import {
   addVariant,
@@ -9,6 +9,9 @@ import {
   deleteVariant,
   duplicateVariant,
   getLettersForSkeleton,
+  getModifierTotalCellCount,
+  getModifierZoneCells,
+  getModifierZoneConfiguredCols,
   renameVariant,
   reorderVariants,
   shiftModifierHorizontal,
@@ -25,6 +28,7 @@ import {
   type GridRows,
   type LetterEntry,
   type ModifierPreset,
+  type ModifierZone,
   type PhraseToken,
   type SkeletonSet,
   type SkeletonVariant,
@@ -44,7 +48,6 @@ interface ZoneGuideState {
 
 interface TesterState {
   vowel: string;
-  finalMark: boolean;
   geminate: boolean;
   dropDot: boolean;
 }
@@ -137,6 +140,7 @@ export class GridEditorView {
   private activeBrush: CellShape = 'full';
   private eraseToolActive = false;
   private selectedModifierId = 'a';
+  private selectedModifierZone: ModifierZone = 'middle';
   private scrollTopByTab: Record<SidebarTab, number> = {
     letters: 0,
     modifiers: 0,
@@ -149,7 +153,6 @@ export class GridEditorView {
   };
   private tester: TesterState = {
     vowel: 'a',
-    finalMark: false,
     geminate: false,
     dropDot: false,
   };
@@ -479,7 +482,7 @@ export class GridEditorView {
       const hint = document.createElement('div');
       hint.className = 'info-banner';
       hint.textContent =
-        'Editing modifier cells & vowel widthDelta directly on the drafting canvas.';
+        'Edit Left, Middle (centered, overwrites skeleton), and Right zones independently.';
       body.appendChild(hint);
 
       const list = document.createElement('div');
@@ -522,6 +525,12 @@ export class GridEditorView {
           refWrap.appendChild(ph);
         }
 
+        const zoneTags: string[] = [];
+        if (Object.keys(mod.leftCells ?? {}).length > 0) zoneTags.push('L');
+        if (Object.keys(mod.middleCells ?? {}).length > 0) zoneTags.push('M');
+        if (Object.keys(mod.rightCells ?? {}).length > 0) zoneTags.push('R');
+        const zoneSub = zoneTags.length > 0 ? ` · ${zoneTags.join('·')}` : ' · empty';
+
         const meta = document.createElement('div');
         meta.className = 'item-meta';
         meta.innerHTML =
@@ -529,7 +538,7 @@ export class GridEditorView {
           `<span class="item-base-label">${escapeHtml(mod.label)}</span>` +
           `<span class="item-id-code">${escapeHtml(mod.tokenKey)}</span>` +
           `</span>` +
-          `<span class="item-sub">${escapeHtml(mod.category)}${mod.widthDelta ? ` · +${mod.widthDelta} cols` : ''}</span>`;
+          `<span class="item-sub">${escapeHtml(mod.category)}${zoneSub} (${getModifierTotalCellCount(mod)})</span>`;
 
         const badges = document.createElement('div');
         badges.className = 'item-badges';
@@ -541,6 +550,15 @@ export class GridEditorView {
         btn.append(refWrap, thumb, meta, badges);
         btn.addEventListener('click', () => {
           this.selectedModifierId = mod.id;
+          if (Object.keys(mod.leftCells ?? {}).length > 0) {
+            this.selectedModifierZone = 'left';
+          } else if (Object.keys(mod.middleCells ?? {}).length > 0) {
+            this.selectedModifierZone = 'middle';
+          } else if (Object.keys(mod.rightCells ?? {}).length > 0) {
+            this.selectedModifierZone = 'right';
+          } else {
+            this.selectedModifierZone = 'middle';
+          }
           this.render();
         });
         list.appendChild(btn);
@@ -555,18 +573,18 @@ export class GridEditorView {
 
   private renderModifierThumbSvg(lib: GlyphLibrary, mod: ModifierPreset): string {
     const s = 4;
-    const rows = lib.gridConfig.rows;
-    const cols = lib.gridConfig.defaultCols + (mod.widthDelta ?? 0);
+    const preview = composeModifierZonePreview(lib, mod);
+    const { rows, cols, railRow, placeholderStartCol, placeholderCols, cells } = preview;
     const renderOpts = this.store.getState().renderOptions;
     const dark = Boolean(renderOpts.darkMode);
     const modColor = dark ? '#60a5fa' : '#0d47a1';
+    const guideFill = dark ? '#334155' : '#cbd5e1';
     const shapes: string[] = [];
-    for (const [k, shape] of Object.entries(mod.cells)) {
+    for (const [k, shape] of Object.entries(cells)) {
       const p = parseCellKey(k);
       if (!p || p.row < 0 || p.row >= rows || p.col < 0 || p.col >= cols) continue;
       shapes.push(cellPolygonSvg(shape, p.col * s, p.row * s, s, modColor));
     }
-    const railRow = rows - lib.gridConfig.railRowOffsetFromBottom;
     const railColor = renderOpts.railSameColor
       ? dark
         ? '#f1f5f9'
@@ -575,9 +593,12 @@ export class GridEditorView {
         ? '#64748b'
         : '#78909c';
     const railOpacity = renderOpts.railSameColor ? '0.95' : '0.35';
+    const bodyTop = Math.max(0, railRow - 4);
+    const bodyH = Math.max(1, railRow - bodyTop + 1);
     return (
       `<svg aria-hidden="true" width="${cols * s}" height="${rows * s}" viewBox="0 0 ${cols * s} ${rows * s}">` +
       `<rect x="0" y="${railRow * s}" width="${cols * s}" height="${s}" fill="${railColor}" fill-opacity="${railOpacity}"/>` +
+      `<rect x="${placeholderStartCol * s}" y="${bodyTop * s}" width="${placeholderCols * s}" height="${bodyH * s}" fill="${guideFill}" fill-opacity="0.28"/>` +
       `${shapes.join('')}</svg>`
     );
   }
@@ -597,7 +618,7 @@ export class GridEditorView {
     header.className = 'panel-header';
     const title = document.createElement('h2');
     if (this.sidebarTab === 'modifiers' && modifier) {
-      title.textContent = `Modifier Canvas — ${modifier.label} (${modifier.tokenKey})`;
+      title.textContent = `Modifier Canvas — ${modifier.label} (${modifier.tokenKey}) · ${this.selectedModifierZone.toUpperCase()} Zone`;
     } else if (letter && skeleton && variant) {
       title.textContent = `Grid Canvas — ${letter.baseLabel} (${skeleton.name} · ${variant.name})`;
     } else {
@@ -607,8 +628,12 @@ export class GridEditorView {
     const modeBadge = document.createElement('span');
     modeBadge.className = 'badge badge-blueprint';
     if (this.sidebarTab === 'modifiers' && modifier) {
-      const cols = lib.gridConfig.defaultCols + (modifier.widthDelta ?? 0);
-      modeBadge.textContent = `${cols}×${lib.gridConfig.rows} (Δ+${modifier.widthDelta ?? 0})`;
+      const zCols = getModifierZoneConfiguredCols(
+        modifier,
+        this.selectedModifierZone,
+        lib.gridConfig.defaultCols,
+      );
+      modeBadge.textContent = `${this.selectedModifierZone} ${zCols}×${lib.gridConfig.rows}`;
     } else if (skeleton && variant) {
       const rows = skeleton.rows ?? lib.gridConfig.rows;
       const cols = variant.cols ?? skeleton.defaultCols ?? lib.gridConfig.defaultCols;
@@ -709,6 +734,42 @@ export class GridEditorView {
       }
 
       toolbar1.appendChild(layerGroup);
+    } else if (this.sidebarTab === 'modifiers' && modifier) {
+      const zoneGroup = document.createElement('div');
+      zoneGroup.className = 'tool-group';
+      zoneGroup.setAttribute('role', 'group');
+      zoneGroup.setAttribute('aria-label', 'Modifier zone');
+      const zoneLbl = document.createElement('span');
+      zoneLbl.className = 'tool-group-label';
+      zoneLbl.textContent = 'Zone';
+      zoneGroup.appendChild(zoneLbl);
+
+      const modZones: Array<{ id: ModifierZone; label: string }> = [
+        { id: 'left', label: 'Left' },
+        { id: 'middle', label: 'Middle' },
+        { id: 'right', label: 'Right' },
+      ];
+      for (const mz of modZones) {
+        const count = Object.keys(getModifierZoneCells(modifier, mz.id)).length;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn btn-sm btn-toggle';
+        btn.setAttribute('aria-pressed', String(this.selectedModifierZone === mz.id));
+        btn.textContent = count > 0 ? `${mz.label} (${count})` : mz.label;
+        btn.title =
+          mz.id === 'left'
+            ? 'Left Zone — butts directly against the left side of the glyph'
+            : mz.id === 'middle'
+              ? 'Middle Zone — centers on the skeleton glyph and overwrites it'
+              : 'Right Zone — butts directly against the right side of the glyph';
+        btn.addEventListener('click', () => {
+          this.selectedModifierZone = mz.id;
+          this.render();
+        });
+        zoneGroup.appendChild(btn);
+      }
+
+      toolbar1.appendChild(zoneGroup);
     }
 
     body.appendChild(toolbar1);
@@ -778,36 +839,42 @@ export class GridEditorView {
       colsField.append(colsLabel, colsInput);
       dimGroup.appendChild(colsField);
     } else if (this.sidebarTab === 'modifiers' && modifier) {
-      const wdField = document.createElement('div');
-      wdField.className = 'inline-field';
-      const wdLabel = document.createElement('label');
-      wdLabel.htmlFor = 'modifier-width-delta-input';
-      wdLabel.textContent = 'Width Δ';
-      const wdInput = document.createElement('input');
-      wdInput.id = 'modifier-width-delta-input';
-      wdInput.type = 'number';
-      wdInput.className = 'input';
-      wdInput.min = '0';
-      wdInput.max = '8';
-      wdInput.style.width = '64px';
-      wdInput.value = String(modifier.widthDelta ?? 0);
-      wdInput.addEventListener('change', () => {
-        const parsed = Math.max(0, Math.min(8, Math.round(Number(wdInput.value) || 0)));
-        wdInput.value = String(parsed);
+      const zColsField = document.createElement('div');
+      zColsField.className = 'inline-field';
+      const zColsLabel = document.createElement('label');
+      zColsLabel.htmlFor = 'modifier-zone-cols-input';
+      zColsLabel.textContent = 'Zone Cols';
+      const zColsInput = document.createElement('input');
+      zColsInput.id = 'modifier-zone-cols-input';
+      zColsInput.type = 'number';
+      zColsInput.className = 'input';
+      zColsInput.min = '1';
+      zColsInput.max = '12';
+      zColsInput.style.width = '64px';
+      zColsInput.value = String(
+        getModifierZoneConfiguredCols(
+          modifier,
+          this.selectedModifierZone,
+          lib.gridConfig.defaultCols,
+        ),
+      );
+      zColsInput.addEventListener('change', () => {
+        const parsed = Math.max(1, Math.min(12, Math.round(Number(zColsInput.value) || 1)));
+        zColsInput.value = String(parsed);
         const nextLib = structuredClone(lib);
         const m = nextLib.modifiers.find((mod) => mod.id === modifier.id);
         if (m) {
-          if (parsed === 0) {
-            delete m.widthDelta;
-          } else {
-            m.widthDelta = parsed;
-          }
+          if (this.selectedModifierZone === 'left') m.leftCols = parsed;
+          else if (this.selectedModifierZone === 'middle') m.middleCols = parsed;
+          else m.rightCols = parsed;
           this.store.commitLibrary(nextLib);
-          this.announce(`Set "${modifier.label}" widthDelta to ${parsed}`);
+          this.announce(
+            `Set "${modifier.label}" ${this.selectedModifierZone} zone width to ${parsed} cols`,
+          );
         }
       });
-      wdField.append(wdLabel, wdInput);
-      dimGroup.appendChild(wdField);
+      zColsField.append(zColsLabel, zColsInput);
+      dimGroup.appendChild(zColsField);
     }
 
     // Horizontal shift controls for entire symbol / modifier
@@ -824,20 +891,38 @@ export class GridEditorView {
     shiftRightBtn.title = 'Shift all cells in this symbol 1 column right';
 
     if (this.sidebarTab === 'modifiers' && modifier) {
-      shiftLeftBtn.disabled = !canShiftModifierHorizontal(lib, modifier.id, -1);
-      shiftRightBtn.disabled = !canShiftModifierHorizontal(lib, modifier.id, 1);
+      shiftLeftBtn.disabled = !canShiftModifierHorizontal(
+        lib,
+        modifier.id,
+        -1,
+        this.selectedModifierZone,
+      );
+      shiftRightBtn.disabled = !canShiftModifierHorizontal(
+        lib,
+        modifier.id,
+        1,
+        this.selectedModifierZone,
+      );
       shiftLeftBtn.addEventListener('click', () => {
         try {
-          this.store.commitLibrary(shiftModifierHorizontal(lib, modifier.id, -1));
-          this.announce(`Shifted "${modifier.label}" left 1 column`);
+          this.store.commitLibrary(
+            shiftModifierHorizontal(lib, modifier.id, -1, this.selectedModifierZone),
+          );
+          this.announce(
+            `Shifted "${modifier.label}" (${this.selectedModifierZone}) left 1 column`,
+          );
         } catch (err) {
           this.announce(err instanceof Error ? err.message : String(err));
         }
       });
       shiftRightBtn.addEventListener('click', () => {
         try {
-          this.store.commitLibrary(shiftModifierHorizontal(lib, modifier.id, 1));
-          this.announce(`Shifted "${modifier.label}" right 1 column`);
+          this.store.commitLibrary(
+            shiftModifierHorizontal(lib, modifier.id, 1, this.selectedModifierZone),
+          );
+          this.announce(
+            `Shifted "${modifier.label}" (${this.selectedModifierZone}) right 1 column`,
+          );
         } catch (err) {
           this.announce(err instanceof Error ? err.message : String(err));
         }
@@ -877,7 +962,9 @@ export class GridEditorView {
         ? `Rows ${subStartRowNum}–${subLastRowNum} Sub`
         : `Row ${subLastRowNum} Sub`;
     const guideItems: Array<{ key: keyof ZoneGuideState; label: string }> = [
-      { key: 'tickLane', label: 'Col 0 Ticks' },
+      ...(this.sidebarTab === 'letters'
+        ? [{ key: 'tickLane' as const, label: 'Col 0 Ticks' }]
+        : []),
       { key: 'railLane', label: `Row ${railRowNum} Rail` },
       { key: 'subBaseline', label: subLabel },
       { key: 'gridLines', label: 'Grid' },
@@ -987,7 +1074,11 @@ export class GridEditorView {
       ? lib.gridConfig.rows
       : (skeleton?.rows ?? lib.gridConfig.rows);
     const cols = isModMode
-      ? lib.gridConfig.defaultCols + (modifier.widthDelta ?? 0)
+      ? getModifierZoneConfiguredCols(
+          modifier,
+          this.selectedModifierZone,
+          lib.gridConfig.defaultCols,
+        )
       : (variant?.cols ?? skeleton?.defaultCols ?? lib.gridConfig.defaultCols);
     const railRow = rows - lib.gridConfig.railRowOffsetFromBottom;
     const subStartRow = railRow >= 0 ? railRow + 1 : rows - 1;
@@ -1010,10 +1101,27 @@ export class GridEditorView {
     const coordColor = dark ? '#64748b' : '#94a3b8';
 
     // Zone tints
-    if (this.zones.tickLane && cols > 0) {
+    if (!isModMode && this.zones.tickLane && cols > 0) {
       parts.push(
         `<rect x="0" y="0" width="${s}" height="${height}" fill="${accentColor}" fill-opacity="${dark ? '0.1' : '0.06'}" pointer-events="none"/>`,
       );
+    }
+    if (isModMode && cols > 0) {
+      const bodyTop = Math.max(0, railRow - 4);
+      const bodyRows = Math.max(1, railRow - bodyTop + 1);
+      if (this.selectedModifierZone === 'left') {
+        parts.push(
+          `<line x1="${width - 2}" y1="0" x2="${width - 2}" y2="${height}" stroke="${accentColor}" stroke-width="4" stroke-opacity="0.7" pointer-events="none"/>`,
+        );
+      } else if (this.selectedModifierZone === 'right') {
+        parts.push(
+          `<line x1="2" y1="0" x2="2" y2="${height}" stroke="${accentColor}" stroke-width="4" stroke-opacity="0.7" pointer-events="none"/>`,
+        );
+      } else {
+        parts.push(
+          `<rect x="2" y="${bodyTop * s + 2}" width="${width - 4}" height="${bodyRows * s - 4}" fill="${accentColor}" fill-opacity="0.06" stroke="${accentColor}" stroke-width="1.5" stroke-dasharray="4 3" pointer-events="none"/>`,
+        );
+      }
     }
     if (this.zones.railLane && railRow >= 0 && railRow < rows) {
       parts.push(
@@ -1046,7 +1154,8 @@ export class GridEditorView {
           );
         }
       }
-      for (const [k, shape] of Object.entries(modifier.cells)) {
+      const zoneCells = getModifierZoneCells(modifier, this.selectedModifierZone);
+      for (const [k, shape] of Object.entries(zoneCells)) {
         const p = parseCellKey(k);
         if (!p || p.row < 0 || p.row >= rows || p.col < 0 || p.col >= cols) continue;
         parts.push(cellPolygonSvg(shape, p.col * s, p.row * s, s, accentColor, 0.9));
@@ -1243,13 +1352,30 @@ export class GridEditorView {
     if (this.sidebarTab === 'modifiers') {
       const mod = lib.modifiers.find((m) => m.id === this.selectedModifierId);
       if (!mod) return;
+      const zone = this.selectedModifierZone;
+      const ensureZoneMap = (): CellMap => {
+        if (zone === 'left') {
+          mod.leftCells ??= {};
+          mod.leftCols ??= getModifierZoneConfiguredCols(mod, 'left', lib.gridConfig.defaultCols);
+          return mod.leftCells;
+        }
+        if (zone === 'right') {
+          mod.rightCells ??= {};
+          mod.rightCols ??= getModifierZoneConfiguredCols(mod, 'right', lib.gridConfig.defaultCols);
+          return mod.rightCells;
+        }
+        mod.middleCells ??= mod.cells ? structuredClone(mod.cells) : {};
+        mod.middleCols ??= getModifierZoneConfiguredCols(mod, 'middle', lib.gridConfig.defaultCols);
+        return mod.middleCells;
+      };
+      const targetMap = ensureZoneMap();
       if (this.dragMode === 'paint') {
-        if (mod.cells[key] !== this.activeBrush) {
-          mod.cells[key] = this.activeBrush;
+        if (targetMap[key] !== this.activeBrush) {
+          targetMap[key] = this.activeBrush;
           this.dragDirty = true;
         }
-      } else if (key in mod.cells) {
-        delete mod.cells[key];
+      } else if (key in targetMap) {
+        delete targetMap[key];
         this.dragDirty = true;
       }
       if (this.dragDirty) {
@@ -1585,11 +1711,12 @@ export class GridEditorView {
     testerTitle.className = 'subcard-title';
     testerTitle.textContent = 'Composition Tester';
 
+    const isFinalSelected = this.tester.vowel === '#';
     const token: PhraseToken = {
       letterId: letter.id,
       variantId: variant.id,
-      modifiers: this.tester.vowel ? [this.tester.vowel] : [],
-      finalMark: this.tester.finalMark || undefined,
+      modifiers: this.tester.vowel && !isFinalSelected ? [this.tester.vowel] : [],
+      finalMark: isFinalSelected || undefined,
       geminate: this.tester.geminate ? 3 : undefined,
       dropDot: this.tester.dropDot || undefined,
     };
@@ -1603,12 +1730,13 @@ export class GridEditorView {
     const testerControls = document.createElement('div');
     testerControls.className = 'tester-controls';
 
-    // Vowel select
+    // Vowel / Final # select
     const vowelWrap = document.createElement('div');
+    vowelWrap.style.gridColumn = '1 / -1';
     const vowelLbl = document.createElement('label');
     vowelLbl.className = 'field-label';
     vowelLbl.htmlFor = 'tester-vowel-select';
-    vowelLbl.textContent = 'Vowel';
+    vowelLbl.textContent = 'Vowel / Final';
     const vowelSelect = document.createElement('select');
     vowelSelect.id = 'tester-vowel-select';
     vowelSelect.className = 'select';
@@ -1618,12 +1746,22 @@ export class GridEditorView {
     noneOpt.textContent = '(bare skeleton)';
     noneOpt.selected = this.tester.vowel === '';
     vowelSelect.appendChild(noneOpt);
-    for (const mod of lib.modifiers.filter((m) => m.category === 'vowel')) {
+    const vowelAndFinalMods = lib.modifiers.filter(
+      (m) => m.category === 'vowel' || m.category === 'final',
+    );
+    for (const mod of vowelAndFinalMods) {
       const opt = document.createElement('option');
       opt.value = mod.tokenKey;
-      opt.textContent = `${mod.tokenKey} — ${mod.label}`;
+      opt.textContent = mod.tokenKey === '#' ? '# — Final #' : `${mod.tokenKey} — ${mod.label}`;
       opt.selected = this.tester.vowel === mod.tokenKey;
       vowelSelect.appendChild(opt);
+    }
+    if (!vowelAndFinalMods.some((m) => m.tokenKey === '#')) {
+      const finalOpt = document.createElement('option');
+      finalOpt.value = '#';
+      finalOpt.textContent = '# — Final #';
+      finalOpt.selected = this.tester.vowel === '#';
+      vowelSelect.appendChild(finalOpt);
     }
     vowelSelect.addEventListener('change', () => {
       this.tester.vowel = vowelSelect.value;
@@ -1643,17 +1781,6 @@ export class GridEditorView {
     });
     gemCheckLbl.append(gemCb, document.createTextNode('Geminate (^3)'));
 
-    const finalCheckLbl = document.createElement('label');
-    finalCheckLbl.className = 'checkbox-label';
-    const finalCb = document.createElement('input');
-    finalCb.type = 'checkbox';
-    finalCb.checked = this.tester.finalMark;
-    finalCb.addEventListener('change', () => {
-      this.tester.finalMark = finalCb.checked;
-      this.render();
-    });
-    finalCheckLbl.append(finalCb, document.createTextNode('Final #'));
-
     const dropCheckLbl = document.createElement('label');
     dropCheckLbl.className = 'checkbox-label';
     const dropCb = document.createElement('input');
@@ -1665,13 +1792,18 @@ export class GridEditorView {
     });
     dropCheckLbl.append(dropCb, document.createTextNode('Drop Dot !'));
 
-    testerControls.append(vowelWrap, gemCheckLbl, finalCheckLbl, dropCheckLbl);
+    testerControls.append(vowelWrap, gemCheckLbl, dropCheckLbl);
     testerCard.appendChild(testerControls);
 
     const testerSvgBox = document.createElement('div');
     testerSvgBox.className = 'svg-preview-box';
     try {
-      const testOpts = { ...renderOpts, showCaBase: false, cellSize: 18 };
+      const testOpts = {
+        ...renderOpts,
+        proportional: renderOpts.proportional !== false,
+        showCaBase: false,
+        cellSize: 18,
+      };
       const composed = composeLetterTile(lib, token, testOpts);
       testerSvgBox.innerHTML = renderTileSvg(composed, testOpts);
     } catch (err) {

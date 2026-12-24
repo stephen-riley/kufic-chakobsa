@@ -6,6 +6,7 @@ import {
   type GlyphLibrary,
   type LetterEntry,
   type ModifierPreset,
+  type ModifierZone,
   type PhrasePreset,
   type SkeletonSet,
   type SkeletonVariant,
@@ -88,8 +89,28 @@ function cloneModifier(mod: ModifierPreset): ModifierPreset {
     tokenKey: mod.tokenKey,
     label: mod.label,
     category: mod.category,
-    cells: cloneCellMap(mod.cells),
   };
+  if (mod.cells !== undefined) {
+    copy.cells = cloneCellMap(mod.cells);
+  }
+  if (mod.leftCells !== undefined) {
+    copy.leftCells = cloneCellMap(mod.leftCells);
+  }
+  if (mod.leftCols !== undefined) {
+    copy.leftCols = mod.leftCols;
+  }
+  if (mod.middleCells !== undefined) {
+    copy.middleCells = cloneCellMap(mod.middleCells);
+  }
+  if (mod.middleCols !== undefined) {
+    copy.middleCols = mod.middleCols;
+  }
+  if (mod.rightCells !== undefined) {
+    copy.rightCells = cloneCellMap(mod.rightCells);
+  }
+  if (mod.rightCols !== undefined) {
+    copy.rightCols = mod.rightCols;
+  }
   if (mod.widthDelta !== undefined) {
     copy.widthDelta = mod.widthDelta;
   }
@@ -513,25 +534,113 @@ export function shiftSymbolHorizontal(
   return nextLib;
 }
 
+export const DEFAULT_MODIFIER_ZONE_COLS: Record<ModifierZone, number> = {
+  left: 3,
+  middle: 5,
+  right: 3,
+};
+
+export function hasZonedModifierData(mod: ModifierPreset): boolean {
+  return (
+    mod.leftCells !== undefined ||
+    mod.middleCells !== undefined ||
+    mod.rightCells !== undefined
+  );
+}
+
+export function getModifierZoneCells(mod: ModifierPreset, zone: ModifierZone): CellMap {
+  if (zone === 'left') return mod.leftCells ?? {};
+  if (zone === 'right') return mod.rightCells ?? {};
+  return mod.middleCells ?? (!hasZonedModifierData(mod) ? (mod.cells ?? {}) : {});
+}
+
+export function getModifierZoneConfiguredCols(
+  mod: ModifierPreset,
+  zone: ModifierZone,
+  fallbackDefaultCols = 9,
+): number {
+  const explicit =
+    zone === 'left'
+      ? mod.leftCols
+      : zone === 'right'
+        ? mod.rightCols
+        : mod.middleCols;
+  if (explicit !== undefined) {
+    return explicit;
+  }
+  if (!hasZonedModifierData(mod) && zone === 'middle') {
+    return fallbackDefaultCols + (mod.widthDelta ?? 0);
+  }
+  const map = getModifierZoneCells(mod, zone);
+  let maxCol = -1;
+  for (const key of Object.keys(map)) {
+    const parsed = parseCellKey(key);
+    if (parsed && parsed.col > maxCol) {
+      maxCol = parsed.col;
+    }
+  }
+  return Math.max(DEFAULT_MODIFIER_ZONE_COLS[zone], maxCol + 1);
+}
+
+export function getModifierZoneRenderCols(mod: ModifierPreset, zone: ModifierZone): number {
+  const map = getModifierZoneCells(mod, zone);
+  const explicit =
+    zone === 'left'
+      ? mod.leftCols
+      : zone === 'right'
+        ? mod.rightCols
+        : mod.middleCols;
+  let maxCol = -1;
+  for (const key of Object.keys(map)) {
+    const parsed = parseCellKey(key);
+    if (parsed && parsed.col > maxCol) {
+      maxCol = parsed.col;
+    }
+  }
+  if (maxCol < 0) {
+    return 0;
+  }
+  return Math.max(explicit ?? 1, maxCol + 1);
+}
+
+export function getModifierTotalCellCount(mod: ModifierPreset): number {
+  if (hasZonedModifierData(mod)) {
+    return (
+      Object.keys(mod.leftCells ?? {}).length +
+      Object.keys(mod.middleCells ?? {}).length +
+      Object.keys(mod.rightCells ?? {}).length
+    );
+  }
+  return Object.keys(mod.cells ?? {}).length;
+}
+
 export function canShiftModifierHorizontal(
   lib: GlyphLibrary,
   modifierId: string,
   deltaCol: number,
+  zone?: ModifierZone,
 ): boolean {
   if (deltaCol === 0) return true;
   const mod = lib.modifiers.find((m) => m.id === modifierId);
   if (!mod) return false;
+  if (zone !== undefined || hasZonedModifierData(mod)) {
+    const targetZone = zone ?? 'middle';
+    const map = getModifierZoneCells(mod, targetZone);
+    const cols = getModifierZoneConfiguredCols(mod, targetZone, lib.gridConfig.defaultCols);
+    return canShiftMapHorizontally(map, deltaCol, cols);
+  }
   const cols = lib.gridConfig.defaultCols + (mod.widthDelta ?? 0);
-  return canShiftMapHorizontally(mod.cells, deltaCol, cols);
+  return canShiftMapHorizontally(mod.cells ?? {}, deltaCol, cols);
 }
 
 export function shiftModifierHorizontal(
   lib: GlyphLibrary,
   modifierId: string,
   deltaCol: number,
+  zone?: ModifierZone,
 ): GlyphLibrary {
   if (deltaCol === 0) return cloneLibrary(lib);
-  if (!canShiftModifierHorizontal(lib, modifierId, deltaCol)) {
+  if (!canShiftModifierHorizontal(lib, modifierId, deltaCol, zone)) {
     throw new Error(
       deltaCol < 0
         ? 'Cannot shift left: modifier cells already at column 0'
@@ -541,7 +650,26 @@ export function shiftModifierHorizontal(
   const nextLib = cloneLibrary(lib);
   const mod = nextLib.modifiers.find((m) => m.id === modifierId);
   if (!mod) throw new Error(`Unknown modifier: "${modifierId}"`);
+
+  if (zone !== undefined || hasZonedModifierData(mod)) {
+    const targetZone = zone ?? 'middle';
+    const map = getModifierZoneCells(mod, targetZone);
+    const cols = getModifierZoneConfiguredCols(mod, targetZone, nextLib.gridConfig.defaultCols);
+    const shifted = shiftMapHorizontally(map, deltaCol, cols);
+    if (targetZone === 'left') {
+      mod.leftCells = shifted;
+      mod.leftCols = cols;
+    } else if (targetZone === 'right') {
+      mod.rightCells = shifted;
+      mod.rightCols = cols;
+    } else {
+      mod.middleCells = shifted;
+      mod.middleCols = cols;
+    }
+    return nextLib;
+  }
+
   const cols = nextLib.gridConfig.defaultCols + (mod.widthDelta ?? 0);
-  mod.cells = shiftMapHorizontally(mod.cells, deltaCol, cols);
+  mod.cells = shiftMapHorizontally(mod.cells ?? {}, deltaCol, cols);
   return nextLib;
 }

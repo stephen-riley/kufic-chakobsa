@@ -1,7 +1,6 @@
 const CHAKOBSA_REF_FILES: Record<string, string> = {
   "'": 'glottal.png',
   e: 'glottal.png',
-  ee: 'glottal.png',
   glottal: 'glottal.png',
   b: 'b.png',
   ch: 'ch.png',

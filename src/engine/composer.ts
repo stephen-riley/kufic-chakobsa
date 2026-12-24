@@ -1,7 +1,12 @@
 import {
+  getModifierZoneRenderCols,
+  hasZonedModifierData,
+} from '../model/skeletonSets';
+import {
   cellKey,
   parseCellKey,
   type CellMap,
+  type CellShape,
   type ClusterUnit,
   type ComposedTile,
   type CornerId,
@@ -103,7 +108,12 @@ export function composeLetterTile(
     activeModifiers.push(mod);
   }
 
-  if (options.showCaBase && token.modifiers.length === 0 && skeleton.kind === 'consonant') {
+  if (
+    options.showCaBase &&
+    token.modifiers.length === 0 &&
+    !token.finalMark &&
+    skeleton.kind === 'consonant'
+  ) {
     const caBaseMod = modifierByTokenKey.get('a');
     if (caBaseMod) {
       activeModifiers.push(caBaseMod);
@@ -124,17 +134,10 @@ export function composeLetterTile(
     }
   }
 
-  let widthDelta = 0;
-  for (const mod of activeModifiers) {
-    widthDelta += mod.widthDelta ?? 0;
-  }
+  const baseSkeletonLayer = filterCellMap(variant.cells, rows, baseCols);
+  const baseHighlightsLayer = filterCellMap(variant.highlightCells, rows, baseCols);
 
-  const cols = baseCols + widthDelta;
-
-  const skeletonLayer = filterCellMap(variant.cells, rows, cols);
-  const highlightsLayer = filterCellMap(variant.highlightCells, rows, cols);
-
-  const dotsLayer: CellMap = {};
+  const baseDotsLayer: CellMap = {};
   if (!token.dropDot) {
     const dotOffset = letter.dotOffsetsByVariant?.[variant.id];
     const dRow = dotOffset?.dRow ?? 0;
@@ -146,51 +149,332 @@ export function composeLetterTile(
       }
       const targetRow = parsed.row + dRow;
       const targetCol = parsed.col + dCol;
-      if (inBounds(targetRow, targetCol, rows, cols)) {
-        dotsLayer[cellKey(targetRow, targetCol)] = shape;
+      if (inBounds(targetRow, targetCol, rows, baseCols)) {
+        baseDotsLayer[cellKey(targetRow, targetCol)] = shape;
       }
     }
   }
 
-  const modifiersLayer: CellMap = {};
-  let cumulativeDelta = 0;
-  for (const mod of activeModifiers) {
-    for (const [key, shape] of Object.entries(mod.cells)) {
-      const parsed = parseCellKey(key);
-      if (!parsed) {
-        continue;
-      }
-      const targetCol =
-        parsed.col >= lib.gridConfig.defaultCols
-          ? parsed.col + (baseCols - lib.gridConfig.defaultCols) + cumulativeDelta
-          : parsed.col;
-      if (inBounds(parsed.row, targetCol, rows, cols)) {
-        modifiersLayer[cellKey(parsed.row, targetCol)] = shape;
+  const useZonedPath =
+    activeModifiers.some((mod) => hasZonedModifierData(mod));
+
+  if (!useZonedPath) {
+    let widthDelta = 0;
+    for (const mod of activeModifiers) {
+      widthDelta += mod.widthDelta ?? 0;
+    }
+
+    const cols = baseCols + widthDelta;
+
+    const skeletonLayer = filterCellMap(variant.cells, rows, cols);
+    const highlightsLayer = filterCellMap(variant.highlightCells, rows, cols);
+    const dotsLayer: CellMap = {};
+    if (!token.dropDot) {
+      const dotOffset = letter.dotOffsetsByVariant?.[variant.id];
+      const dRow = dotOffset?.dRow ?? 0;
+      const dCol = dotOffset?.dCol ?? 0;
+      for (const [key, shape] of Object.entries(letter.dots)) {
+        const parsed = parseCellKey(key);
+        if (!parsed) continue;
+        const targetRow = parsed.row + dRow;
+        const targetCol = parsed.col + dCol;
+        if (inBounds(targetRow, targetCol, rows, cols)) {
+          dotsLayer[cellKey(targetRow, targetCol)] = shape;
+        }
       }
     }
-    cumulativeDelta += mod.widthDelta ?? 0;
+
+    const modifiersLayer: CellMap = {};
+    let cumulativeDelta = 0;
+    for (const mod of activeModifiers) {
+      for (const [key, shape] of Object.entries(mod.cells ?? {})) {
+        const parsed = parseCellKey(key);
+        if (!parsed) {
+          continue;
+        }
+        const targetCol =
+          parsed.col >= lib.gridConfig.defaultCols
+            ? parsed.col + (baseCols - lib.gridConfig.defaultCols) + cumulativeDelta
+            : parsed.col;
+        if (inBounds(parsed.row, targetCol, rows, cols)) {
+          modifiersLayer[cellKey(parsed.row, targetCol)] = shape;
+        }
+      }
+      cumulativeDelta += mod.widthDelta ?? 0;
+    }
+
+    let railLayer: CellMap = {};
+    if (options.railMode === 'hidden') {
+      railLayer = {};
+    } else if (options.railMode === 'overlay') {
+      fillRowSpan(railLayer, railRow, 0, cols - 1, rows, cols);
+    } else {
+      if (variant.railCells === undefined) {
+        fillRowSpan(railLayer, railRow, 0, cols - 1, rows, cols);
+      } else {
+        railLayer = filterCellMap(variant.railCells, rows, cols);
+        if (widthDelta > 0) {
+          fillRowSpan(railLayer, railRow, baseCols, cols - 1, rows, cols);
+        }
+      }
+    }
+
+    const tile: ComposedTile = {
+      rows,
+      cols,
+      railRow,
+      token: {
+        ...token,
+        modifiers: [...token.modifiers],
+      },
+      letter,
+      skeleton,
+      variant,
+      layers: {
+        rail: railLayer,
+        skeleton: skeletonLayer,
+        dots: dotsLayer,
+        modifiers: modifiersLayer,
+        highlights: highlightsLayer,
+      },
+    };
+
+    return options.proportional ? trimTileProportionally(tile, options) : tile;
+  }
+
+  return applyZonedModifiersToBase({
+    lib,
+    rows,
+    railRow,
+    baseCols,
+    hasBakedRail: variant.railCells !== undefined,
+    baseRailLayer: filterCellMap(variant.railCells, rows, baseCols),
+    baseSkeletonLayer,
+    baseDotsLayer,
+    baseHighlightsLayer,
+    activeModifiers,
+    token,
+    letter,
+    skeleton,
+    variant,
+    options,
+  });
+}
+
+/**
+ * Builds a specimen composition token and effective `showCaBase` flag for a
+ * selected vowel/final key (`''` bare, `'a'` C-a base, `'#'` final, or vowel tokenKey).
+ */
+export function buildSpecimenToken(
+  letterId: string,
+  vowelModifier: string,
+  variantId?: string,
+): { token: PhraseToken; showCaBase: boolean } {
+  if (vowelModifier === '') {
+    return {
+      token: { letterId, variantId, modifiers: [] },
+      showCaBase: false,
+    };
+  }
+  if (vowelModifier === '#') {
+    return {
+      token: { letterId, variantId, modifiers: [], finalMark: true },
+      showCaBase: false,
+    };
+  }
+  if (vowelModifier === 'a') {
+    return {
+      token: { letterId, variantId, modifiers: [] },
+      showCaBase: true,
+    };
+  }
+  return {
+    token: { letterId, variantId, modifiers: [vowelModifier] },
+    showCaBase: false,
+  };
+}
+
+function applyZonedModifiersToBase(params: {
+  lib: GlyphLibrary;
+  rows: number;
+  railRow: number;
+  baseCols: number;
+  hasBakedRail: boolean;
+  baseRailLayer: CellMap;
+  baseSkeletonLayer: CellMap;
+  baseDotsLayer: CellMap;
+  baseHighlightsLayer: CellMap;
+  activeModifiers: ModifierPreset[];
+  token: PhraseToken;
+  letter: ComposedTile['letter'];
+  skeleton: ComposedTile['skeleton'];
+  variant: ComposedTile['variant'];
+  options: RenderOptions;
+}): ComposedTile {
+  const {
+    lib,
+    rows,
+    railRow,
+    baseCols,
+    hasBakedRail,
+    baseRailLayer,
+    baseSkeletonLayer,
+    baseDotsLayer,
+    baseHighlightsLayer,
+    activeModifiers,
+    token,
+    letter,
+    skeleton,
+    variant,
+    options,
+  } = params;
+
+  // Three-zone modifier composition (non-proportional per zone):
+  // - left zone butts against left edge of skeleton (+ dots)
+  // - middle zone centers on skeleton (+ dots), overwriting skeleton pixels
+  // - right zone butts against right edge of skeleton (+ dots)
+  let skelMinCol = Number.POSITIVE_INFINITY;
+  let skelMaxCol = -1;
+  for (const map of [baseSkeletonLayer, baseDotsLayer]) {
+    for (const key of Object.keys(map)) {
+      const parsed = parseCellKey(key);
+      if (!parsed) continue;
+      if (parsed.col < skelMinCol) skelMinCol = parsed.col;
+      if (parsed.col > skelMaxCol) skelMaxCol = parsed.col;
+    }
+  }
+  if (skelMaxCol < skelMinCol) {
+    skelMinCol = 0;
+    skelMaxCol = Math.max(0, baseCols - 1);
+  }
+  const skelWidth = skelMaxCol - skelMinCol + 1;
+
+  let rawMinBound = options.proportional ? skelMinCol : 0;
+  let rawMaxBound = options.proportional ? skelMaxCol : Math.max(0, baseCols - 1);
+
+  let leftCursor = skelMinCol;
+  let rightCursor = skelMaxCol + 1;
+
+  const placedModCells: Array<{
+    row: number;
+    col: number;
+    shape: CellShape;
+    overwriteSkeleton: boolean;
+  }> = [];
+
+  for (const mod of activeModifiers) {
+    if (hasZonedModifierData(mod)) {
+      const leftCols = getModifierZoneRenderCols(mod, 'left');
+      if (leftCols > 0 && mod.leftCells) {
+        const leftStart = leftCursor - leftCols;
+        for (const [key, shape] of Object.entries(mod.leftCells)) {
+          const parsed = parseCellKey(key);
+          if (!parsed || parsed.row < 0 || parsed.row >= rows) continue;
+          placedModCells.push({
+            row: parsed.row,
+            col: leftStart + parsed.col,
+            shape,
+            overwriteSkeleton: false,
+          });
+        }
+        rawMinBound = Math.min(rawMinBound, leftStart);
+        leftCursor = leftStart;
+      }
+
+      const middleCols = getModifierZoneRenderCols(mod, 'middle');
+      if (middleCols > 0 && mod.middleCells) {
+        const middleStart = skelMinCol + Math.floor((skelWidth - middleCols) / 2);
+        for (const [key, shape] of Object.entries(mod.middleCells)) {
+          const parsed = parseCellKey(key);
+          if (!parsed || parsed.row < 0 || parsed.row >= rows) continue;
+          placedModCells.push({
+            row: parsed.row,
+            col: middleStart + parsed.col,
+            shape,
+            overwriteSkeleton: true,
+          });
+        }
+        rawMinBound = Math.min(rawMinBound, middleStart);
+        rawMaxBound = Math.max(rawMaxBound, middleStart + middleCols - 1);
+      }
+
+      const rightCols = getModifierZoneRenderCols(mod, 'right');
+      if (rightCols > 0 && mod.rightCells) {
+        const rightStart = rightCursor;
+        for (const [key, shape] of Object.entries(mod.rightCells)) {
+          const parsed = parseCellKey(key);
+          if (!parsed || parsed.row < 0 || parsed.row >= rows) continue;
+          placedModCells.push({
+            row: parsed.row,
+            col: rightStart + parsed.col,
+            shape,
+            overwriteSkeleton: false,
+          });
+        }
+        rawMaxBound = Math.max(rawMaxBound, rightStart + rightCols - 1);
+        rightCursor = rightStart + rightCols;
+      }
+    } else if (mod.cells) {
+      for (const [key, shape] of Object.entries(mod.cells)) {
+        const parsed = parseCellKey(key);
+        if (!parsed || parsed.row < 0 || parsed.row >= rows) continue;
+        const col =
+          parsed.col >= lib.gridConfig.defaultCols
+            ? rightCursor + (parsed.col - lib.gridConfig.defaultCols)
+            : parsed.col;
+        placedModCells.push({
+          row: parsed.row,
+          col,
+          shape,
+          overwriteSkeleton: false,
+        });
+        rawMinBound = Math.min(rawMinBound, col);
+        rawMaxBound = Math.max(rawMaxBound, col);
+      }
+      rightCursor += mod.widthDelta ?? 0;
+    }
+  }
+
+  const finalCols = Math.max(1, rawMaxBound - rawMinBound + 1);
+  const dx = -rawMinBound;
+
+  const skeletonLayer = shiftCellMapCols(baseSkeletonLayer, dx, rows, finalCols);
+  const dotsLayer = shiftCellMapCols(baseDotsLayer, dx, rows, finalCols);
+  const highlightsLayer = shiftCellMapCols(baseHighlightsLayer, dx, rows, finalCols);
+  const modifiersLayer: CellMap = {};
+
+  for (const item of placedModCells) {
+    const targetCol = item.col + dx;
+    if (!inBounds(item.row, targetCol, rows, finalCols)) {
+      continue;
+    }
+    const targetKey = cellKey(item.row, targetCol);
+    modifiersLayer[targetKey] = item.shape;
+    if (item.overwriteSkeleton) {
+      delete skeletonLayer[targetKey];
+    }
   }
 
   let railLayer: CellMap = {};
   if (options.railMode === 'hidden') {
     railLayer = {};
-  } else if (options.railMode === 'overlay') {
-    fillRowSpan(railLayer, railRow, 0, cols - 1, rows, cols);
+  } else if (options.railMode === 'overlay' || !hasBakedRail) {
+    fillRowSpan(railLayer, railRow, 0, finalCols - 1, rows, finalCols);
   } else {
-    // 'baked'
-    if (variant.railCells === undefined) {
-      fillRowSpan(railLayer, railRow, 0, cols - 1, rows, cols);
-    } else {
-      railLayer = filterCellMap(variant.railCells, rows, cols);
-      if (widthDelta > 0) {
-        fillRowSpan(railLayer, railRow, baseCols, cols - 1, rows, cols);
-      }
+    railLayer = shiftCellMapCols(baseRailLayer, dx, rows, finalCols);
+    const skelSpanStart = Math.max(0, dx);
+    const skelSpanEnd = Math.min(finalCols - 1, baseCols - 1 + dx);
+    if (skelSpanStart > 0) {
+      fillRowSpan(railLayer, railRow, 0, skelSpanStart - 1, rows, finalCols);
+    }
+    if (skelSpanEnd < finalCols - 1) {
+      fillRowSpan(railLayer, railRow, skelSpanEnd + 1, finalCols - 1, rows, finalCols);
     }
   }
 
-  const tile: ComposedTile = {
+  return {
     rows,
-    cols,
+    cols: finalCols,
     railRow,
     token: {
       ...token,
@@ -207,8 +491,6 @@ export function composeLetterTile(
       highlights: highlightsLayer,
     },
   };
-
-  return options.proportional ? trimTileProportionally(tile, options) : tile;
 }
 
 function shiftCellMapCols(
@@ -277,6 +559,94 @@ export function trimTileProportionally(
   };
 }
 
+export interface ModifierZonePreviewLayout {
+  rows: number;
+  cols: number;
+  railRow: number;
+  placeholderStartCol: number;
+  placeholderCols: number;
+  cells: CellMap;
+}
+
+export function composeModifierZonePreview(
+  lib: GlyphLibrary,
+  mod: ModifierPreset,
+): ModifierZonePreviewLayout {
+  const rows = lib.gridConfig.rows;
+  const railRow = rows - lib.gridConfig.railRowOffsetFromBottom;
+
+  if (!hasZonedModifierData(mod)) {
+    const cols = lib.gridConfig.defaultCols + (mod.widthDelta ?? 0);
+    return {
+      rows,
+      cols,
+      railRow,
+      placeholderStartCol: 2,
+      placeholderCols: Math.max(1, lib.gridConfig.defaultCols - 4),
+      cells: filterCellMap(mod.cells, rows, cols),
+    };
+  }
+
+  const placeholderCols = 5;
+  const leftCols = getModifierZoneRenderCols(mod, 'left');
+  const middleCols = getModifierZoneRenderCols(mod, 'middle');
+  const rightCols = getModifierZoneRenderCols(mod, 'right');
+
+  let rawMin = 0;
+  let rawMax = placeholderCols - 1;
+  const rawCells: Array<{ row: number; col: number; shape: CellShape }> = [];
+
+  if (leftCols > 0 && mod.leftCells) {
+    const leftStart = -leftCols;
+    rawMin = Math.min(rawMin, leftStart);
+    for (const [k, shape] of Object.entries(mod.leftCells)) {
+      const p = parseCellKey(k);
+      if (!p || p.row < 0 || p.row >= rows) continue;
+      rawCells.push({ row: p.row, col: leftStart + p.col, shape });
+    }
+  }
+
+  if (middleCols > 0 && mod.middleCells) {
+    const middleStart = Math.floor((placeholderCols - middleCols) / 2);
+    rawMin = Math.min(rawMin, middleStart);
+    rawMax = Math.max(rawMax, middleStart + middleCols - 1);
+    for (const [k, shape] of Object.entries(mod.middleCells)) {
+      const p = parseCellKey(k);
+      if (!p || p.row < 0 || p.row >= rows) continue;
+      rawCells.push({ row: p.row, col: middleStart + p.col, shape });
+    }
+  }
+
+  if (rightCols > 0 && mod.rightCells) {
+    const rightStart = placeholderCols;
+    rawMax = Math.max(rawMax, rightStart + rightCols - 1);
+    for (const [k, shape] of Object.entries(mod.rightCells)) {
+      const p = parseCellKey(k);
+      if (!p || p.row < 0 || p.row >= rows) continue;
+      rawCells.push({ row: p.row, col: rightStart + p.col, shape });
+    }
+  }
+
+  const cols = Math.max(1, rawMax - rawMin + 1);
+  const dx = -rawMin;
+  const cells: CellMap = {};
+  for (const item of rawCells) {
+    const targetCol = item.col + dx;
+    if (inBounds(item.row, targetCol, rows, cols)) {
+      cells[cellKey(item.row, targetCol)] = item.shape;
+    }
+  }
+
+  return {
+    rows,
+    cols,
+    railRow,
+    placeholderStartCol: dx,
+    placeholderCols,
+    cells,
+  };
+}
+
 export function composeCluster(
   lib: GlyphLibrary,
   cluster: ClusterUnit,
@@ -328,6 +698,168 @@ function alignTileToLayoutRows(
   };
 }
 
+export function composeConjunctTile(
+  lib: GlyphLibrary,
+  tokens: PhraseToken[],
+  options: RenderOptions,
+): ComposedTile {
+  if (tokens.length === 0) {
+    throw new Error('Cannot compose an empty conjunct cluster');
+  }
+  if (tokens.length === 1) {
+    return composeLetterTile(lib, tokens[0]!, options);
+  }
+
+  const vowelKeys = new Set(
+    lib.modifiers.filter((m) => m.category === 'vowel').map((m) => m.tokenKey),
+  );
+  const modifierByTokenKey = new Map<string, ModifierPreset>();
+  for (const mod of lib.modifiers) {
+    modifierByTokenKey.set(mod.tokenKey, mod);
+  }
+
+  // Compose each consonant skeleton tightly (proportional: true) so they abut at 0 gap
+  const rawBareTiles = tokens.map((tok) =>
+    composeLetterTile(
+      lib,
+      {
+        letterId: tok.letterId,
+        variantId: tok.variantId,
+        dropDot: tok.dropDot,
+        modifiers: [],
+      },
+      { ...options, showCaBase: false, proportional: true },
+    ),
+  );
+
+  const rows = Math.max(lib.gridConfig.rows, ...rawBareTiles.map((t) => t.rows));
+  const railRow = rows - lib.gridConfig.railRowOffsetFromBottom;
+  const alignedBare = rawBareTiles.map((t) => alignTileToLayoutRows(t, rows, railRow));
+
+  const combinedSkeleton: CellMap = {};
+  const combinedDots: CellMap = {};
+  const combinedHighlights: CellMap = {};
+  const combinedRail: CellMap = {};
+  let hasBakedRail = false;
+  let cursorCol = 0;
+
+  for (const part of alignedBare) {
+    if (part.variant.railCells !== undefined) {
+      hasBakedRail = true;
+    }
+    for (const [k, shape] of Object.entries(part.layers.skeleton)) {
+      const p = parseCellKey(k);
+      if (p) combinedSkeleton[cellKey(p.row, cursorCol + p.col)] = shape;
+    }
+    for (const [k, shape] of Object.entries(part.layers.dots)) {
+      const p = parseCellKey(k);
+      if (p) combinedDots[cellKey(p.row, cursorCol + p.col)] = shape;
+    }
+    for (const [k, shape] of Object.entries(part.layers.highlights)) {
+      const p = parseCellKey(k);
+      if (p) combinedHighlights[cellKey(p.row, cursorCol + p.col)] = shape;
+    }
+    for (const [k, shape] of Object.entries(part.layers.rail)) {
+      const p = parseCellKey(k);
+      if (p) combinedRail[cellKey(p.row, cursorCol + p.col)] = shape;
+    }
+    cursorCol += part.cols;
+  }
+
+  const combinedCols = Math.max(1, cursorCol);
+  const lastIdx = tokens.length - 1;
+  const lastToken = tokens[lastIdx]!;
+  const lastTile = alignedBare[lastIdx]!;
+
+  // Collect modifiers so vowels apply to the combined conjunct block (last token's vowel)
+  const activeModifiers: ModifierPreset[] = [];
+  let hasGeminate = false;
+  for (let i = 0; i < tokens.length; i += 1) {
+    const tok = tokens[i]!;
+    if (tok.geminate === 3) {
+      hasGeminate = true;
+    }
+    const mods = i < lastIdx ? tok.modifiers.filter((m) => !vowelKeys.has(m)) : tok.modifiers;
+    for (const modKey of mods) {
+      const mod = modifierByTokenKey.get(modKey);
+      if (!mod) {
+        throw new Error(`Unknown modifier ":${modKey}" on letter "${tok.letterId}"`);
+      }
+      activeModifiers.push(mod);
+    }
+  }
+
+  if (
+    options.showCaBase &&
+    lastToken.modifiers.length === 0 &&
+    lastTile.skeleton.kind === 'consonant'
+  ) {
+    const caBaseMod = modifierByTokenKey.get('a');
+    if (caBaseMod) {
+      activeModifiers.push(caBaseMod);
+    }
+  }
+
+  if (hasGeminate) {
+    const gemMod = modifierByTokenKey.get('^3');
+    if (gemMod) {
+      activeModifiers.push(gemMod);
+    }
+  }
+
+  if (lastToken.finalMark) {
+    const finalMod = modifierByTokenKey.get('#');
+    if (finalMod) {
+      activeModifiers.push(finalMod);
+    }
+  }
+
+  const usesZones = activeModifiers.some((mod) => hasZonedModifierData(mod));
+  if (!usesZones && activeModifiers.length === 0) {
+    return {
+      rows,
+      cols: combinedCols,
+      railRow,
+      token: {
+        ...lastToken,
+        modifiers: [...lastToken.modifiers],
+      },
+      letter: lastTile.letter,
+      skeleton: lastTile.skeleton,
+      variant: lastTile.variant,
+      layers: {
+        rail: combinedRail,
+        skeleton: combinedSkeleton,
+        dots: combinedDots,
+        modifiers: {},
+        highlights: combinedHighlights,
+      },
+    };
+  }
+
+  return applyZonedModifiersToBase({
+    lib,
+    rows,
+    railRow,
+    baseCols: combinedCols,
+    hasBakedRail,
+    baseRailLayer: combinedRail,
+    baseSkeletonLayer: combinedSkeleton,
+    baseDotsLayer: combinedDots,
+    baseHighlightsLayer: combinedHighlights,
+    activeModifiers,
+    token: {
+      ...lastToken,
+      geminate: hasGeminate ? 3 : undefined,
+      modifiers: [...lastToken.modifiers],
+    },
+    letter: lastTile.letter,
+    skeleton: lastTile.skeleton,
+    variant: lastTile.variant,
+    options,
+  });
+}
+
 export function composeLinearPhrase(
   lib: GlyphLibrary,
   clusters: ClusterUnit[],
@@ -341,10 +873,6 @@ export function composeLinearPhrase(
   let xCol = 0;
   let placedClusterCount = 0;
 
-  const vowelKeys = new Set(
-    lib.modifiers.filter((m) => m.category === 'vowel').map((m) => m.tokenKey),
-  );
-
   for (let clusterIndex = 0; clusterIndex < clusters.length; clusterIndex += 1) {
     const cluster = clusters[clusterIndex]!;
     if (cluster.tokens.length === 0) {
@@ -356,26 +884,17 @@ export function composeLinearPhrase(
       xCol += gap;
     }
 
-    const lastIdx = cluster.tokens.length - 1;
-    for (let tokenIndex = 0; tokenIndex < cluster.tokens.length; tokenIndex += 1) {
-      const rawToken = cluster.tokens[tokenIndex]!;
-      // In a conjunct cluster, vowel modifiers apply only to the last consonant letter
-      const effectiveToken: PhraseToken =
-        tokenIndex < lastIdx
-          ? {
-              ...rawToken,
-              modifiers: rawToken.modifiers.filter((m) => !vowelKeys.has(m)),
-            }
-          : rawToken;
-      const tile = composeLetterTile(lib, effectiveToken, options);
-      rawPlaced.push({
-        tile,
-        xCol,
-        clusterIndex,
-        tokenIndexInCluster: tokenIndex,
-      });
-      xCol += tile.cols;
-    }
+    const tile =
+      cluster.tokens.length === 1
+        ? composeLetterTile(lib, cluster.tokens[0]!, options)
+        : composeConjunctTile(lib, cluster.tokens, options);
+    rawPlaced.push({
+      tile,
+      xCol,
+      clusterIndex,
+      tokenIndexInCluster: 0,
+    });
+    xCol += tile.cols;
 
     placedClusterCount += 1;
   }

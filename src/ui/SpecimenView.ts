@@ -1,6 +1,11 @@
 import { getModifierReferenceGlyphUrl, getReferenceGlyphUrl } from '../data/referenceGlyphs';
-import { composeLetterTile } from '../engine/composer';
-import { getLettersForSkeleton } from '../model/skeletonSets';
+import {
+  buildSpecimenToken,
+  composeLetterTile,
+  composeModifierZonePreview,
+} from '../engine/composer';
+import { serializeToken } from '../engine/parser';
+import { getLettersForSkeleton, getModifierTotalCellCount } from '../model/skeletonSets';
 import {
   parseCellKey,
   type CellShape,
@@ -39,9 +44,8 @@ function renderModifierPreviewSvg(
   darkMode = false,
 ): string {
   const s = 13;
-  const rows = lib.gridConfig.rows;
-  const cols = lib.gridConfig.defaultCols + (mod.widthDelta ?? 0);
-  const railRow = rows - lib.gridConfig.railRowOffsetFromBottom;
+  const preview = composeModifierZonePreview(lib, mod);
+  const { rows, cols, railRow, placeholderStartCol, placeholderCols, cells } = preview;
   const w = cols * s;
   const h = rows * s;
 
@@ -52,17 +56,20 @@ function renderModifierPreviewSvg(
     : darkMode
       ? '#64748b'
       : '#78909c';
-  const tickTint = darkMode ? '#60a5fa' : '#0d47a1';
+  const skelGuideStroke = darkMode ? '#475569' : '#94a3b8';
+  const skelGuideFill = darkMode ? '#334155' : '#cbd5e1';
   const gridLine = darkMode ? '#2b3648' : '#e2e6ea';
   const modFill = darkMode ? '#60a5fa' : '#0d47a1';
 
   const parts: string[] = [];
-  // Subtle grid & rail context
+  // Subtle grid, rail & placeholder glyph box context
   parts.push(
     `<rect x="0" y="${railRow * s}" width="${w}" height="${s}" fill="${railFill}" fill-opacity="${railSameColor ? '0.95' : '0.28'}"/>`,
   );
+  const bodyTopRow = Math.max(0, railRow - 4);
+  const bodyRows = Math.max(1, railRow - bodyTopRow + 1);
   parts.push(
-    `<rect x="0" y="0" width="${s}" height="${h}" fill="${tickTint}" fill-opacity="${darkMode ? '0.1' : '0.06'}"/>`,
+    `<rect x="${placeholderStartCol * s + 1}" y="${bodyTopRow * s + 1}" width="${placeholderCols * s - 2}" height="${bodyRows * s - 2}" fill="${skelGuideFill}" fill-opacity="0.18" stroke="${skelGuideStroke}" stroke-width="1" stroke-dasharray="3 2"/>`,
   );
   for (let c = 0; c <= cols; c += 1) {
     parts.push(
@@ -90,7 +97,7 @@ function renderModifierPreviewSvg(
     return `<polygon points="${pts}" fill="${modFill}"/>`;
   };
 
-  for (const [k, shape] of Object.entries(mod.cells)) {
+  for (const [k, shape] of Object.entries(cells)) {
     const p = parseCellKey(k);
     if (!p || p.row < 0 || p.row >= rows || p.col < 0 || p.col >= cols) continue;
     parts.push(shapeSvg(shape, p.col * s, p.row * s));
@@ -103,6 +110,7 @@ export class SpecimenView {
   private readonly container: HTMLElement;
   private readonly store: Store;
   private activeFilter: SpecimenFilter = 'all';
+  private selectedVowel: string;
   private exportScale: 1 | 2 | 3 | 4 = 2;
   private cleanExport = true;
   private onStatus?: (msg: string) => void;
@@ -111,6 +119,7 @@ export class SpecimenView {
     this.container = container;
     this.store = store;
     this.onStatus = onStatus;
+    this.selectedVowel = store.getState().renderOptions.showCaBase !== false ? 'a' : '';
     this.render();
   }
 
@@ -123,6 +132,14 @@ export class SpecimenView {
     const lib = state.library;
     const renderOptions = state.renderOptions;
 
+    if (
+      this.selectedVowel !== '' &&
+      this.selectedVowel !== '#' &&
+      !lib.modifiers.some((m) => m.tokenKey === this.selectedVowel)
+    ) {
+      this.selectedVowel = renderOptions.showCaBase !== false ? 'a' : '';
+    }
+
     const root = document.createElement('div');
 
     // Controls Toolbar
@@ -133,31 +150,51 @@ export class SpecimenView {
     leftControls.className = 'tool-group';
     leftControls.style.gap = '10px';
 
-    // C-a Base vs Bare Skeleton toggle
-    const caGroup = document.createElement('div');
-    caGroup.className = 'tool-group';
-    caGroup.setAttribute('role', 'group');
-    caGroup.setAttribute('aria-label', 'Orthographic display mode');
+    // Vowel / Final select (supports bare skeleton, C-a base, vowels, and # final)
+    const vowelField = document.createElement('div');
+    vowelField.className = 'inline-field';
+    const vowelLbl = document.createElement('label');
+    vowelLbl.htmlFor = 'specimen-vowel-select';
+    vowelLbl.textContent = 'Vowel / Final';
+    const vowelSelect = document.createElement('select');
+    vowelSelect.id = 'specimen-vowel-select';
+    vowelSelect.className = 'select';
 
-    const caBtn = document.createElement('button');
-    caBtn.type = 'button';
-    caBtn.className = 'btn btn-sm btn-toggle';
-    caBtn.setAttribute('aria-pressed', String(renderOptions.showCaBase !== false));
-    caBtn.textContent = 'C-a Base';
-    caBtn.addEventListener('click', () => {
-      this.store.updateRenderOptions({ showCaBase: true });
-    });
+    const noneOpt = document.createElement('option');
+    noneOpt.value = '';
+    noneOpt.textContent = '(bare skeleton)';
+    noneOpt.selected = this.selectedVowel === '';
+    vowelSelect.appendChild(noneOpt);
 
-    const bareBtn = document.createElement('button');
-    bareBtn.type = 'button';
-    bareBtn.className = 'btn btn-sm btn-toggle';
-    bareBtn.setAttribute('aria-pressed', String(renderOptions.showCaBase === false));
-    bareBtn.textContent = 'Bare Skeleton';
-    bareBtn.addEventListener('click', () => {
-      this.store.updateRenderOptions({ showCaBase: false });
+    const vowelAndFinalMods = lib.modifiers.filter(
+      (m) => m.category === 'vowel' || m.category === 'final',
+    );
+    for (const mod of vowelAndFinalMods) {
+      const opt = document.createElement('option');
+      opt.value = mod.tokenKey;
+      opt.textContent = mod.tokenKey === '#' ? '# — Final #' : `${mod.tokenKey} — ${mod.label}`;
+      opt.selected = this.selectedVowel === mod.tokenKey;
+      vowelSelect.appendChild(opt);
+    }
+    if (!vowelAndFinalMods.some((m) => m.tokenKey === '#')) {
+      const finalOpt = document.createElement('option');
+      finalOpt.value = '#';
+      finalOpt.textContent = '# — Final #';
+      finalOpt.selected = this.selectedVowel === '#';
+      vowelSelect.appendChild(finalOpt);
+    }
+    vowelSelect.addEventListener('change', () => {
+      this.selectedVowel = vowelSelect.value;
+      if (this.selectedVowel === '') {
+        this.store.updateRenderOptions({ showCaBase: false });
+      } else if (this.selectedVowel === 'a') {
+        this.store.updateRenderOptions({ showCaBase: true });
+      } else {
+        this.render();
+      }
     });
-    caGroup.append(caBtn, bareBtn);
-    leftControls.appendChild(caGroup);
+    vowelField.append(vowelLbl, vowelSelect);
+    leftControls.appendChild(vowelField);
 
     // Filter select
     const filterField = document.createElement('div');
@@ -300,13 +337,17 @@ export class SpecimenView {
       cellSize: 18,
     });
 
+    const vowelSuffix = this.selectedVowel
+      ? `-${this.selectedVowel === '#' ? 'final' : this.selectedVowel}`
+      : '-bare';
+
     const svgBtn = document.createElement('button');
     svgBtn.type = 'button';
     svgBtn.className = 'btn btn-sm';
     svgBtn.textContent = 'Export Specimen SVG';
     svgBtn.addEventListener('click', () => {
-      const svg = renderSpecimenSvg(lib, buildExportOpts(), this.activeFilter);
-      downloadSvg(svg, `chakobsa-specimen-${this.activeFilter}.svg`);
+      const svg = renderSpecimenSvg(lib, buildExportOpts(), this.activeFilter, this.selectedVowel);
+      downloadSvg(svg, `chakobsa-specimen-${this.activeFilter}${vowelSuffix}.svg`);
       this.announce('Exported specimen SVG');
     });
 
@@ -315,14 +356,14 @@ export class SpecimenView {
     pngBtn.className = 'btn btn-sm btn-primary';
     pngBtn.textContent = 'Export Specimen PNG';
     pngBtn.addEventListener('click', async () => {
-      const svg = renderSpecimenSvg(lib, buildExportOpts(), this.activeFilter);
+      const svg = renderSpecimenSvg(lib, buildExportOpts(), this.activeFilter, this.selectedVowel);
       const dims = parseSvgDimensions(svg);
       try {
         await exportPng(
           svg,
           dims.width,
           dims.height,
-          `chakobsa-specimen-${this.activeFilter}-${this.exportScale}x.png`,
+          `chakobsa-specimen-${this.activeFilter}${vowelSuffix}-${this.exportScale}x.png`,
           this.exportScale,
         );
         this.announce(`Exported specimen PNG (${this.exportScale}×)`);
@@ -367,11 +408,23 @@ export class SpecimenView {
 
     const header = document.createElement('div');
     header.className = 'panel-header';
-    const isCa = renderOptions.showCaBase !== false;
+    const vowel = this.selectedVowel;
+    const isCa = vowel === 'a';
+    const selectedMod = vowel
+      ? lib.modifiers.find((m) => m.tokenKey === vowel)
+      : undefined;
     const h2 = document.createElement('h2');
-    h2.textContent = isCa
-      ? 'Letters — Orthographic Base (C-a)'
-      : 'Letters — Bare Skeleton (C)';
+    if (vowel === '') {
+      h2.textContent = 'Letters — Bare Skeleton (C)';
+    } else if (vowel === 'a') {
+      h2.textContent = 'Letters — Orthographic Base (C-a)';
+    } else if (vowel === '#') {
+      h2.textContent = 'Letters — Word Final (C-#)';
+    } else {
+      h2.textContent = selectedMod
+        ? `Letters — With :${selectedMod.tokenKey} (${selectedMod.label})`
+        : `Letters — With :${vowel}`;
+    }
 
     const filteredLetters = lib.letters.filter((letter) => {
       const skel = lib.skeletons.find((s) => s.id === letter.skeletonId);
@@ -431,6 +484,8 @@ export class SpecimenView {
         refPill.appendChild(img);
         titleGroup.appendChild(refPill);
       }
+      const { token, showCaBase } = buildSpecimenToken(letter.id, this.selectedVowel);
+
       const titleSpan = document.createElement('span');
       titleSpan.className = 'specimen-card-title';
       titleSpan.textContent = isCa ? letter.baseLabel : letter.label;
@@ -438,18 +493,17 @@ export class SpecimenView {
 
       const idBadge = document.createElement('span');
       idBadge.className = 'badge';
-      idBadge.textContent = letter.id;
+      idBadge.textContent =
+        this.selectedVowel === '' || this.selectedVowel === 'a'
+          ? letter.id
+          : serializeToken(token);
       cardHead.append(titleGroup, idBadge);
 
       const svgWrap = document.createElement('div');
       svgWrap.className = 'specimen-card-svg';
       try {
-        const tileOpts: RenderOptions = { ...renderOptions, cellSize: 13 };
-        const tile = composeLetterTile(
-          lib,
-          { letterId: letter.id, modifiers: [] },
-          tileOpts,
-        );
+        const tileOpts: RenderOptions = { ...renderOptions, showCaBase, cellSize: 13 };
+        const tile = composeLetterTile(lib, token, tileOpts);
         svgWrap.innerHTML = renderTileSvg(tile, tileOpts);
       } catch (err) {
         svgWrap.textContent = err instanceof Error ? err.message : String(err);
@@ -620,11 +674,17 @@ export class SpecimenView {
         Boolean(renderOptions.darkMode),
       );
 
+      const zoneTags: string[] = [];
+      if (Object.keys(mod.leftCells ?? {}).length > 0) zoneTags.push('L');
+      if (Object.keys(mod.middleCells ?? {}).length > 0) zoneTags.push('M');
+      if (Object.keys(mod.rightCells ?? {}).length > 0) zoneTags.push('R');
+      const zoneSummary = zoneTags.length > 0 ? zoneTags.join('·') : 'None';
+
       const meta = document.createElement('div');
       meta.className = 'specimen-card-meta';
       meta.innerHTML =
-        `<span>Category: ${escapeHtml(mod.category)}</span>` +
-        `<span>Cells: ${Object.keys(mod.cells).length}${mod.widthDelta ? ` · +${mod.widthDelta} cols` : ''}</span>`;
+        `<span>Category: ${escapeHtml(mod.category)} · Zones: ${zoneSummary}</span>` +
+        `<span>Cells: ${getModifierTotalCellCount(mod)}</span>`;
 
       card.append(cardHead, svgWrap, meta);
       grid.appendChild(card);
@@ -719,15 +779,17 @@ export class SpecimenView {
       const svgWrap = document.createElement('div');
       svgWrap.className = 'specimen-card-svg';
       try {
+        const { token, showCaBase } = buildSpecimenToken(
+          item.letterId,
+          this.selectedVowel,
+          item.variantId,
+        );
         const tileOpts: RenderOptions = {
           ...renderOptions,
+          showCaBase,
           cellSize: 12,
         };
-        const tile = composeLetterTile(
-          lib,
-          { letterId: item.letterId, variantId: item.variantId, modifiers: [] },
-          tileOpts,
-        );
+        const tile = composeLetterTile(lib, token, tileOpts);
         svgWrap.innerHTML = renderTileSvg(tile, tileOpts);
       } catch (err) {
         svgWrap.textContent = err instanceof Error ? err.message : String(err);

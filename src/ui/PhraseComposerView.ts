@@ -409,10 +409,10 @@ export class PhraseComposerView {
       'Trim empty leading/trailing columns per glyph so each letter + modifiers takes only necessary horizontal space';
     this.proportionalCb = document.createElement('input');
     this.proportionalCb.type = 'checkbox';
-    this.proportionalCb.checked = this.proportional;
+    this.proportionalCb.checked = this.store.getState().renderOptions.proportional !== false;
     this.proportionalCb.addEventListener('change', () => {
       this.proportional = this.proportionalCb.checked;
-      this.renderPreviewOnly();
+      this.store.updateRenderOptions({ proportional: this.proportionalCb.checked });
     });
     propLbl.append(this.proportionalCb, document.createTextNode('Proportional'));
 
@@ -538,7 +538,7 @@ export class PhraseComposerView {
     // CRITICAL RULE: showCaBase MUST ALWAYS be false in PhraseComposerView
     return {
       ...base,
-      proportional: this.proportional,
+      proportional: base.proportional !== false,
       ...overrides,
       showCaBase: false,
     };
@@ -608,6 +608,7 @@ export class PhraseComposerView {
     this.guidesCb.checked = state.renderOptions.showGuides !== false;
     this.highlightsCb.checked = state.renderOptions.showHighlights !== false;
     this.blackRailCb.checked = Boolean(state.renderOptions.railSameColor);
+    this.proportional = state.renderOptions.proportional !== false;
     this.proportionalCb.checked = this.proportional;
 
     this.evaluateAndRefresh();

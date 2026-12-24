@@ -284,4 +284,18 @@ describe('SVG renderer', () => {
     const cleanFills = [...cleanSpecimen.matchAll(/fill="([^"]+)"/g)].map((m) => m[1]);
     expect(cleanFills.every((f) => f === '#000000')).toBe(true);
   });
+
+  it('renders specimen contact sheet with selected vowel or # final modifier', () => {
+    const lib = createSeedLibrary();
+
+    const uuSvg = renderSpecimenSvg(lib, { ...defaultOpts, proportional: true }, 'all', 'uu');
+    expect([...uuSvg.matchAll(/data-specimen-item="/g)]).toHaveLength(lib.letters.length);
+    expect(uuSvg).toContain('>b:uu<');
+    expect(uuSvg).toContain('>dh:uu<');
+
+    const finalSvg = renderSpecimenSvg(lib, { ...defaultOpts, proportional: true }, 'all', '#');
+    expect([...finalSvg.matchAll(/data-specimen-item="/g)]).toHaveLength(lib.letters.length);
+    expect(finalSvg).toContain('>b#<');
+    expect(finalSvg).toContain('>dh#<');
+  });
 });

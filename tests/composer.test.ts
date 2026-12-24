@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createSeedLibrary } from '../src/data/seedLibrary';
 import {
+  buildSpecimenToken,
   composeFrameLayout,
   composeLetterTile,
   composeLinearPhrase,
@@ -37,22 +38,20 @@ describe('composition engine', () => {
     const clusters = parsePhrase('y:ai l:i s+n:i dh#');
 
     const gap1 = composeLinearPhrase(lib, clusters, { ...baseOpts, interGlyphGap: 1 });
-    expect(gap1.placed).toHaveLength(5);
+    expect(gap1.placed).toHaveLength(4);
 
-    const [pYai, pL, pS, pN, pDh] = gap1.placed;
+    const [pYai, pL, pSnI, pDh] = gap1.placed;
     expect(pYai!.xCol).toBe(0);
     expect(pL!.xCol).toBe(pYai!.xCol + pYai!.tile.cols + 1);
-    expect(pS!.xCol).toBe(pL!.xCol + pL!.tile.cols + 1);
-    // 0-gap inside s+n:i conjunct
-    expect(pN!.xCol).toBe(pS!.xCol + pS!.tile.cols);
-    expect(pDh!.xCol).toBe(pN!.xCol + pN!.tile.cols + 1);
+    expect(pSnI!.xCol).toBe(pL!.xCol + pL!.tile.cols + 1);
+    expect(pDh!.xCol).toBe(pSnI!.xCol + pSnI!.tile.cols + 1);
     expect(gap1.totalCols).toBe(pDh!.xCol + pDh!.tile.cols);
 
     // Rail bridges fill the 1-column gaps at railRow = 6
     expect(gap1.railBridges).toEqual({
       [`6,${pYai!.tile.cols}`]: 'full',
       [`6,${pL!.xCol + pL!.tile.cols}`]: 'full',
-      [`6,${pN!.xCol + pN!.tile.cols}`]: 'full',
+      [`6,${pSnI!.xCol + pSnI!.tile.cols}`]: 'full',
     });
 
     const gap2 = composeLinearPhrase(lib, clusters, { ...baseOpts, interGlyphGap: 2 });
@@ -71,49 +70,51 @@ describe('composition engine', () => {
     expect(railHidden.railBridges).toEqual({});
   });
 
-  it('expands widthDelta for ii/aa and shifts expanded columns for wide variants/anchors', () => {
+  it('anchors 3-zone modifiers (left, middle, right) relative to variable-width glyphs non-proportionally', () => {
     const lib = createSeedLibrary();
 
+    // n spans cols 2..6 (width 5); ii right zone is rightCols=3 -> placed at cols 7..9 (10 total)
     const nIi = composeLetterTile(lib, { letterId: 'n', modifiers: ['ii'] }, baseOpts);
-    expect(nIi.cols).toBe(12); // 9 + 3
-    expect(nIi.layers.modifiers['2,9']).toBe('full');
-    expect(nIi.layers.modifiers['2,10']).toBe('bl');
-    expect(nIi.layers.modifiers['7,10']).toBe('tl');
+    expect(nIi.cols).toBe(10);
+    expect(nIi.layers.modifiers['2,8']).toBe('full'); // right col 1 -> 7 + 1 = 8
+    expect(nIi.layers.modifiers['2,9']).toBe('bl');   // right col 2 -> 7 + 2 = 9
+    expect(nIi.layers.modifiers['7,9']).toBe('tl');
 
+    // n:aa places rightCols=4 at cols 7..10 (11 total), keeping cols 7..8 as air gap
     const nAa = composeLetterTile(lib, { letterId: 'n', modifiers: ['aa'] }, baseOpts);
-    expect(nAa.cols).toBe(12);
-    expect(nAa.layers.modifiers['6,11']).toBe('full');
+    expect(nAa.cols).toBe(11);
+    expect(nAa.layers.modifiers['1,9']).toBe('full');
+    expect(nAa.layers.modifiers['8,10']).toBe('full');
 
-    // j@extended has baseCols = 10 (defaultCols = 9), so mod col >= 9 shifts by +1
+    // j@extended spans cols 2..7 (baseCols=10); ii right zone attaches right after col 7 at cols 8..10
     const jExtIi = composeLetterTile(
       lib,
       { letterId: 'j', variantId: 'extended', modifiers: ['ii'] },
       baseOpts,
     );
-    expect(jExtIi.cols).toBe(13);
-    expect(jExtIi.layers.modifiers['2,10']).toBe('full');
-    expect(jExtIi.layers.modifiers['2,11']).toBe('bl');
+    expect(jExtIi.cols).toBe(11);
+    expect(jExtIi.layers.modifiers['2,9']).toBe('full');
+    expect(jExtIi.layers.modifiers['2,10']).toBe('bl');
 
-    // EE has baseCols = 11 (defaultCols = 9), so mod col >= 9 shifts by +2
-    const eeIi = composeLetterTile(lib, { letterId: 'EE', modifiers: ['ii'] }, baseOpts);
-    expect(eeIi.cols).toBe(14);
-    expect(eeIi.layers.modifiers['2,11']).toBe('full');
-    expect(eeIi.layers.modifiers['2,12']).toBe('bl');
+    // E spans cols 3..5 (baseCols=9); ii right zone attaches right after col 5 at cols 6..8 (9 total)
+    const eIi = composeLetterTile(lib, { letterId: 'E', modifiers: ['ii'] }, baseOpts);
+    expect(eIi.cols).toBe(9);
+    expect(eIi.layers.modifiers['2,7']).toBe('full');
+    expect(eIi.layers.modifiers['2,8']).toBe('bl');
   });
 
   it('suppresses dots on ! tokens (b!+s b!+sh) and applies dotOffsetsByVariant', () => {
     const lib = createSeedLibrary();
     const layout = composeLinearPhrase(lib, parsePhrase('b!+s b!+sh'), baseOpts);
-    expect(layout.placed).toHaveLength(4);
+    expect(layout.placed).toHaveLength(2);
 
-    const [b1, s, b2, sh] = layout.placed;
-    expect(b1!.tile.layers.dots).toEqual({});
-    expect(s!.tile.layers.dots).toEqual({});
-    expect(b2!.tile.layers.dots).toEqual({});
-    expect(sh!.tile.layers.dots).toEqual({
-      '5,3': 'full',
-      '5,4': 'full',
-      '5,5': 'full',
+    const [bs, bsh] = layout.placed;
+    expect(bs!.tile.layers.dots).toEqual({});
+    // b (width 5 -> cols 0..4) + sh (width 6 -> cols 5..10): sh dots shift by +5
+    expect(bsh!.tile.layers.dots).toEqual({
+      '5,6': 'full',
+      '5,7': 'full',
+      '5,8': 'full',
     });
 
     // dotOffsetsByVariant shifts dot coordinates and skips out-of-bounds shifted dots
@@ -136,14 +137,15 @@ describe('composition engine', () => {
   it('applies C-a base modifier only when showCaBase is true, consonant, and no explicit modifiers', () => {
     const lib = createSeedLibrary();
     const modA = lib.modifiers.find((m) => m.tokenKey === 'a')!;
-    modA.cells = { '0,7': 'tr' };
+    modA.middleCols = 1;
+    modA.middleCells = { '0,0': 'tr' };
 
     const bareWithCa = composeLetterTile(
       lib,
       { letterId: 'j', modifiers: [] },
       { ...baseOpts, showCaBase: true },
     );
-    expect(bareWithCa.layers.modifiers).toEqual({ '0,7': 'tr' });
+    expect(bareWithCa.layers.modifiers).toEqual({ '0,4': 'tr' });
 
     const bareWithoutCa = composeLetterTile(
       lib,
@@ -157,9 +159,8 @@ describe('composition engine', () => {
       { letterId: 'j', modifiers: ['i'] },
       { ...baseOpts, showCaBase: true },
     );
-    expect(explicitVowel.layers.modifiers['0,7']).toBeUndefined();
-    expect(explicitVowel.layers.modifiers['0,1']).toBe('br');
-    expect(explicitVowel.layers.modifiers['6,3']).toBe('full');
+    expect(explicitVowel.layers.modifiers['0,4']).toBeUndefined();
+    expect(explicitVowel.layers.modifiers['0,0']).toBe('br');
 
     const anchorWithCa = composeLetterTile(
       lib,
@@ -169,7 +170,7 @@ describe('composition engine', () => {
     expect(anchorWithCa.layers.modifiers).toEqual({});
   });
 
-  it('preserves baked rail carve-outs while extending widthDelta columns, vs full overlay', () => {
+  it('preserves baked rail carve-outs while extending zone columns, vs full overlay', () => {
     const lib = createSeedLibrary();
     const nSkel = lib.skeletons.find((s) => s.id === 'rasm-n')!;
     nSkel.variants[0]!.railCells = {
@@ -190,9 +191,8 @@ describe('composition engine', () => {
     expect(bakedExpanded.layers.rail['6,2']).toBeUndefined();
     expect(bakedExpanded.layers.rail['6,3']).toBeUndefined();
     expect(bakedExpanded.layers.rail['6,5']).toBe('full');
+    expect(bakedExpanded.layers.rail['6,8']).toBe('full');
     expect(bakedExpanded.layers.rail['6,9']).toBe('full');
-    expect(bakedExpanded.layers.rail['6,10']).toBe('full');
-    expect(bakedExpanded.layers.rail['6,11']).toBe('full');
 
     const overlayExpanded = composeLetterTile(
       lib,
@@ -414,9 +414,9 @@ describe('Gate 2 regression checks', () => {
     );
     expect(tile.rows).toBe(11);
     expect(tile.railRow).toBe(8);
-    expect(tile.cols).toBe(12);
+    expect(tile.cols).toBe(10);
 
-    // Baked rail + widthDelta extension all sit on row 8, preserving gap 2..4 and zero split onto row 6
+    // Baked rail + zone extension all sit on row 8, preserving gap 2..4 and zero split onto row 6
     expect(tile.layers.rail).toEqual({
       '8,0': 'full',
       '8,1': 'full',
@@ -425,8 +425,6 @@ describe('Gate 2 regression checks', () => {
       '8,7': 'full',
       '8,8': 'full',
       '8,9': 'full',
-      '8,10': 'full',
-      '8,11': 'full',
     });
   });
 
@@ -437,12 +435,12 @@ describe('Gate 2 regression checks', () => {
     // l occupies cols 2..5 -> trims to 4 cols (0..3)
     const lTile = composeLetterTile(lib, { letterId: 'l', modifiers: [] }, propOpts);
     expect(lTile.cols).toBe(4);
-    expect(lTile.layers.skeleton['2,0']).toBe('full');
-    expect(lTile.layers.skeleton['2,3']).toBe('full');
+    expect(lTile.layers.skeleton['1,0']).toBe('full');
+    expect(lTile.layers.skeleton['1,3']).toBe('full');
     expect(lTile.layers.rail['6,0']).toBe('full');
     expect(lTile.layers.rail['6,3']).toBe('full');
 
-    // t^3:a has ^3 in col 0 and t in cols 2..6 -> trims to 7 cols (0..6)
+    // t^3:a has ^3 leftCols=2 (col 0 dots, col 1 air gap) + t width 5 -> trims to 7 cols (0..6)
     const tGemTile = composeLetterTile(
       lib,
       { letterId: 't', geminate: 3, modifiers: ['a'] },
@@ -453,40 +451,81 @@ describe('Gate 2 regression checks', () => {
 
     // y:ai l:i s+n:i dh# with proportional=true
     const layout = composeLinearPhrase(lib, parsePhrase('y:ai l:i s+n:i dh#'), propOpts);
-    const [pYai, pL, pS, pN, pDh] = layout.placed;
-    expect(pYai!.tile.cols).toBe(5); // y (2..5) + ai (7,1..3 / 8,2)
-    expect(pL!.tile.cols).toBe(5); // l (2..5) + i (1..3)
-    expect(pS!.tile.cols).toBe(6); // s (2..7)
-    expect(pN!.tile.cols).toBe(6); // n (2..6) + i (1..3)
-    expect(pDh!.tile.cols).toBe(7); // dh (2..6) + # (5,7 / 7,6..8 / 8,7)
+    const [pYai, pL, pSnI, pDh] = layout.placed;
+    expect(pYai!.tile.cols).toBe(5); // y (width 5, 2..6) + centered ai (middleCols 3)
+    expect(pL!.tile.cols).toBe(6);   // i (leftCols 2) + l (width 4)
+    expect(pSnI!.tile.cols).toBe(13); // i (leftCols 2, cols 0..1) + s (cols 2..7) + n (cols 8..12)
+    expect(pDh!.tile.cols).toBe(5);  // dh (width 5) + centered # (middleCols 5)
 
-    // 1-col gap between separate glyphs, 0-col gap inside s+n:i
+    // Verify s and n abut at 0 gap and i sits on the left of BOTH combined
+    expect(pSnI!.tile.layers.modifiers['0,0']).toBe('br'); // i left zone
+    expect(pSnI!.tile.layers.modifiers['6,1']).toBe('full');
+    expect(pSnI!.tile.layers.skeleton['2,2']).toBe('full'); // s starts at col 2
+    expect(pSnI!.tile.layers.skeleton['6,7']).toBe('full'); // s ends at col 7
+    expect(pSnI!.tile.layers.skeleton['5,8']).toBe('full'); // n starts immediately at col 8 (0 gap!)
+
+    // 1-col gap between separate clusters
     expect(pL!.xCol).toBe(pYai!.xCol + pYai!.tile.cols + 1);
-    expect(pS!.xCol).toBe(pL!.xCol + pL!.tile.cols + 1);
-    expect(pN!.xCol).toBe(pS!.xCol + pS!.tile.cols);
-    expect(pDh!.xCol).toBe(pN!.xCol + pN!.tile.cols + 1);
+    expect(pSnI!.xCol).toBe(pL!.xCol + pL!.tile.cols + 1);
+    expect(pDh!.xCol).toBe(pSnI!.xCol + pSnI!.tile.cols + 1);
   });
 
-  it('applies vowel modifiers only on the last consonant of a conjunct cluster', () => {
+  it('applies vowel modifiers to the combined conjunct cluster (not on non-last letters)', () => {
     const lib = createSeedLibrary();
     const layout = composeLinearPhrase(lib, parsePhrase('t^3:e+n:i b!+s:a'), {
       ...baseOpts,
       proportional: true,
     });
-    const [pT, pN, pB, pS] = layout.placed;
+    const [pTn, pBs] = layout.placed;
 
-    // Non-last token t^3:e keeps ^3 geminate, strips :e vowel
-    expect(pT!.tile.layers.modifiers['1,0']).toBe('full'); // ^3 kept
-    expect(pT!.tile.layers.modifiers['7,2']).toBeUndefined(); // :e stripped
-    expect(pT!.tile.layers.modifiers['7,3']).toBeUndefined();
-
-    // Last conjunct token n:i keeps :i vowel (trimmed cols 1..6 -> dx = -1)
-    expect(pN!.tile.layers.modifiers['0,0']).toBe('br'); // i at 0,1 shifted by -1 -> 0,0
-    expect(pN!.tile.layers.modifiers['6,2']).toBe('full'); // i at 6,3 shifted by -1 -> 6,2
+    // t (width 5) + n (width 5) = 10; :i (leftCols 2) + ^3 (leftCols 2) both left of combined t+n (cols 4..13)
+    expect(pTn!.tile.cols).toBe(14);
+    expect(pTn!.tile.layers.modifiers['1,0']).toBe('full'); // ^3 kept at cols 0..1
+    expect(pTn!.tile.layers.modifiers['0,2']).toBe('br');   // :i at cols 2..3
+    expect(pTn!.tile.layers.modifiers['6,3']).toBe('full');
+    expect(pTn!.tile.layers.modifiers['7,2']).toBeUndefined(); // :e stripped from non-last t
+    expect(pTn!.tile.layers.skeleton['2,4']).toBe('full'); // t begins at col 4
+    expect(pTn!.tile.layers.skeleton['5,9']).toBe('full'); // n begins at col 9 (0 gap after t 4..8)
 
     // b!+s:a keeps ! dropDot on b
-    expect(pB!.tile.layers.dots).toEqual({});
-    expect(pS!.tile.token.modifiers).toEqual(['a']);
+    expect(pBs!.tile.layers.dots).toEqual({});
+    expect(pBs!.tile.cols).toBe(11); // b (5) + s (6)
+  });
+
+  it('supports left/right abutment, middle-zone centering & overwriting, and negative left shift', () => {
+    const lib = createSeedLibrary();
+    const propOpts: RenderOptions = { ...baseOpts, proportional: true, interGlyphGap: 1 };
+
+    // uu has top-left hook (leftCols 2) and lower-right hook (rightCols 3)
+    const yUu = composeLetterTile(lib, { letterId: 'y', modifiers: ['uu'] }, propOpts);
+    // leftCols 2 (cols 0..1) + y (width 5, cols 2..6) + rightCols 3 (cols 7..9) = 10 cols
+    expect(yUu.cols).toBe(10);
+    expect(yUu.layers.modifiers['1,0']).toBe('br');
+    expect(yUu.layers.modifiers['1,1']).toBe('full');
+    expect(yUu.layers.skeleton['2,2']).toBe('full'); // y starts at col 2
+    expect(yUu.layers.modifiers['7,7']).toBe('full'); // right hook starts immediately after y col 6 -> col 7
+    expect(yUu.layers.modifiers['8,9']).toBe('tl');
+
+    // Even when a glyph sits at col 0, left zone shifts everything right cleanly instead of clipping
+    lib.skeletons.find((s) => s.id === 'rasm-d-dh')!.variants[0]!.cells = {
+      '2,0': 'full',
+      '6,0': 'full',
+      '6,1': 'full',
+    };
+    const dAtZeroUu = composeLetterTile(lib, { letterId: 'd', modifiers: ['uu'] }, propOpts);
+    expect(dAtZeroUu.cols).toBe(7); // left 2 + d 2 + right 3
+    expect(dAtZeroUu.layers.modifiers['1,0']).toBe('br');
+    expect(dAtZeroUu.layers.skeleton['2,2']).toBe('full');
+    expect(dAtZeroUu.layers.modifiers['7,4']).toBe('full');
+
+    // Middle zone centers on glyph and overwrites underlying skeleton cells
+    const modAi = lib.modifiers.find((m) => m.id === 'ai')!;
+    modAi.middleCols = 3;
+    modAi.middleCells = { '6,1': 'tr', '7,1': 'full' }; // 6,1 overlaps rail/bottom bar of d (width 5: 2..6 -> center at 3..5 -> 6,4)
+    const dAi = composeLetterTile(lib, { letterId: 'n', modifiers: ['ai'] }, propOpts);
+    // n occupies cols 2..6 (width 5 -> trimmed cols 0..4), middle at cols 1..3 -> (6,1) lands on (6,2)
+    expect(dAi.layers.modifiers['6,2']).toBe('tr');
+    expect(dAi.layers.skeleton['6,2']).toBeUndefined();
   });
 
   it('composes the standalone gem letter with 3 left dots and a vertical bar in proportional layout', () => {
@@ -512,8 +551,34 @@ describe('Gate 2 regression checks', () => {
 
     // Works seamlessly in a conjunct like gem+b:a
     const layout = composeLinearPhrase(lib, parsePhrase('gem+b:a'), propOpts);
-    const [pGem, pB] = layout.placed;
-    expect(pGem!.tile.cols).toBe(2);
-    expect(pB!.xCol).toBe(2);
+    expect(layout.placed).toHaveLength(1);
+    const [pGemB] = layout.placed;
+    expect(pGemB!.tile.cols).toBe(7); // gem (cols 0..1) + b (cols 2..6)
+    expect(pGemB!.tile.layers.skeleton['1,1']).toBe('full');
+    expect(pGemB!.tile.layers.skeleton['2,2']).toBe('full'); // b abuts gem at col 2 with 0 gap
+  });
+
+  it('builds specimen tokens for bare, C-a, vowel, and final # selections', () => {
+    const lib = createSeedLibrary();
+
+    const bare = buildSpecimenToken('b', '');
+    expect(bare).toEqual({ token: { letterId: 'b', variantId: undefined, modifiers: [] }, showCaBase: false });
+
+    const ca = buildSpecimenToken('b', 'a');
+    expect(ca).toEqual({ token: { letterId: 'b', variantId: undefined, modifiers: [] }, showCaBase: true });
+
+    const uu = buildSpecimenToken('b', 'uu');
+    expect(uu).toEqual({ token: { letterId: 'b', variantId: undefined, modifiers: ['uu'] }, showCaBase: false });
+
+    const fin = buildSpecimenToken('dh', '#', 'chamfered');
+    expect(fin).toEqual({
+      token: { letterId: 'dh', variantId: 'chamfered', modifiers: [], finalMark: true },
+      showCaBase: false,
+    });
+
+    // Even if showCaBase is accidentally true alongside finalMark, a final token must not also inject C-a
+    const finalWithCaTrue = composeLetterTile(lib, fin.token, { ...baseOpts, showCaBase: true });
+    const finalWithCaFalse = composeLetterTile(lib, fin.token, { ...baseOpts, showCaBase: false });
+    expect(finalWithCaTrue.layers.modifiers).toEqual(finalWithCaFalse.layers.modifiers);
   });
 });

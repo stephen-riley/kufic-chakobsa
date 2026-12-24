@@ -66,13 +66,21 @@ export interface LetterEntry {
 }
 
 export type ModifierCategory = 'vowel' | 'final' | 'geminate';
+export type ModifierZone = 'left' | 'middle' | 'right';
 
 export interface ModifierPreset {
   id: string;
   tokenKey: string;
   label: string;
   category: ModifierCategory;
-  cells: CellMap;
+  /** Legacy flat cells (optional fallback when zone maps are not used) */
+  cells?: CellMap;
+  leftCells?: CellMap;
+  leftCols?: number;
+  middleCells?: CellMap;
+  middleCols?: number;
+  rightCells?: CellMap;
+  rightCols?: number;
   widthDelta?: number;
   flagged?: boolean;
   notes?: string;
